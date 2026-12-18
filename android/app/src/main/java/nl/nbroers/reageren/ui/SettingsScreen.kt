@@ -1,0 +1,68 @@
+package nl.nbroers.reageren.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import nl.nbroers.reageren.*
+
+@Composable
+fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
+    Page("Settings", "Dashboard ${data.version}.", if (LocalPaint.current.evening) Art.WATER else Art.SHADE, corner = { PaintButton("Back") { state.back() } }) {
+        if (data.store.linked && !data.store.loginExpired) Linked(data.store.waiting, act) else Link(act)
+        Tile {
+            TileTitle("Your calendar")
+            Note(if (data.calendar) "Dashboard reads it, and only changes an appointment when you move or delete it yourself." else "Not allowed yet, so there are no shifts or appointments.", Modifier.padding(top = 6.dp))
+            if (!data.calendar) PaintButton("Allow", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.askCalendar() }
+        }
+        Tile {
+            TileTitle("Version ${data.version}")
+            Note(when (Updater.state) {
+                "checking" -> "Looking for a new version."; "latest" -> "This is the newest one."; "downloading" -> "Downloading, ${Updater.progress}%."
+                "available" -> "Version ${data.update.orEmpty()} is ready."; else -> "Looks for a new version when you open the app."
+            }, Modifier.padding(top = 6.dp, bottom = 12.dp))
+            if (data.update != null) PaintButton("Install", Modifier.padding(bottom = 3.dp), true) { act.installUpdate() } else PaintButton("Check now", Modifier.padding(bottom = 3.dp)) { act.checkUpdate() }
+            Updater.error?.let { Txt(it, Modifier.padding(top = 10.dp), color = LocalPaint.current.late) }
+        }
+        val crash = data.crash ?: return@Page
+        val clipboard = LocalClipboardManager.current
+        Tile {
+            TileTitle("It crashed once")
+            Note(crash.lineSequence().take(3).joinToString("\n"), Modifier.padding(top = 6.dp, bottom = 12.dp), 14f)
+            Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Copy all of it", main = true) { clipboard.setText(AnnotatedString(crash)) }; PaintButton("Clear") { act.clearCrash() } }
+        }
+    }
+}
+
+@Composable
+private fun Link(act: Actions) = Tile {
+    val scope = rememberCoroutineScope()
+    var pass by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun link() {
+        if (pass.isBlank() || busy) return
+        busy = true; error = null
+        scope.launch { error = act.link(pass); if (error == null) pass = ""; busy = false }
+    }
+    TileTitle("Your dashboard")
+    Note("Type the passphrase of your dashboard. It isn't stored on this phone.", Modifier.padding(top = 6.dp, bottom = 10.dp))
+    PaintField(pass, { pass = it }, "Passphrase", "Passphrase", Modifier.fillMaxWidth(), password = true, onDone = ::link)
+    PaintButton(if (busy) "Linking, this takes a few seconds" else "Link", Modifier.padding(top = 12.dp, bottom = 3.dp), true, enabled = !busy && pass.isNotBlank()) { link() }
+    error?.let { Txt(it, Modifier.padding(top = 10.dp), bold = true, color = LocalPaint.current.late) }
+}
+
+@Composable
+private fun Linked(waiting: Int, act: Actions) = Tile {
+    var sure by remember { mutableStateOf(false) }
+    TileTitle("Your dashboard")
+    Note("This phone is linked.", Modifier.padding(top = 6.dp))
+    if (!sure) TextButton("Unlink this phone", Modifier.padding(top = 4.dp)) { sure = true }
+    else {
+        Txt("Your tasks and data disappear from this phone, not from your dashboard." + if (waiting > 0) " What still waits for a connection ($waiting) is lost." else "", Modifier.padding(vertical = 10.dp))
+        Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Keep it", main = true) { sure = false }; PaintButton("Unlink") { sure = false; act.unlink() } }
+    }
+}

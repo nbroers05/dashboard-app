@@ -28,6 +28,13 @@ data class Afspraak(
 ) {
     /** Can be moved or deleted here. AH, lectures and Canvas come in by themselves. */
     val editable get() = mine && !isAH && !isCollege && !isCanvas
+    /** The same appointment on another day, at the same clock time. */
+    fun movedTo(to: LocalDate): Afspraak {
+        val zone = ZoneId.systemDefault()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(start).atZone(zone).toLocalDate(), to)
+        fun shift(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDateTime().plusDays(days).atZone(zone).toInstant().toEpochMilli()
+        return Afspraak(titel, plek, shift(start), shift(eind), heleDag, agenda, eventId, mine)
+    }
     val isAH get() = !heleDag && AH.containsMatchIn(titel)
     val isCanvas get() = agenda.contains("canvas", ignoreCase = true)
     val isCollege get() = !isCanvas && (COLLEGE.containsMatchIn(agenda) || COLLEGE.containsMatchIn(titel))
@@ -92,14 +99,10 @@ object Agenda {
     /** To another day, at the same clock time. */
     fun move(context: Context, a: Afspraak, to: LocalDate): Boolean {
         if (!a.editable || !mayChange(context)) return false
+        val b = a.movedTo(to)
         // All-day events are kept at UTC midnight
-        val zone = if (a.heleDag) ZoneId.of("UTC") else ZoneId.systemDefault()
-        val days = java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(a.start).atZone(ZoneId.systemDefault()).toLocalDate(), to)
-        fun shift(ms: Long): Long {
-            val local = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDateTime().plusDays(days)
-            return local.atZone(zone).toInstant().toEpochMilli()
-        }
-        val v = ContentValues().apply { put(CalendarContract.Events.DTSTART, shift(a.start)); put(CalendarContract.Events.DTEND, shift(a.eind)) }
+        fun store(ms: Long) = if (a.heleDag) Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli() else ms
+        val v = ContentValues().apply { put(CalendarContract.Events.DTSTART, store(b.start)); put(CalendarContract.Events.DTEND, store(b.eind)) }
         return try { context.contentResolver.update(uri(a), v, null, null) > 0 } catch (e: SecurityException) { false }
     }
 

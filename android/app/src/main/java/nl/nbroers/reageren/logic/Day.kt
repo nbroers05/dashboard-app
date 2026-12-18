@@ -102,10 +102,10 @@ fun headline(events: List<Afspraak>, weather: Weer?, now: Long): String {
 private fun short(s: String) = if (s.length <= 22) s else s.take(21).trimEnd() + "…"
 
 // ---------- To do ----------
-data class TodoRow(val id: String, val name: String, val sub: String, val late: Boolean, val done: Boolean, val canvas: Boolean, val day: LocalDate?, val today: Boolean)
+data class TodoRow(val id: String, val name: String, val sub: String, val late: Boolean, val done: Boolean, val canvas: Boolean, val day: LocalDate?, val today: Boolean, val timed: Boolean = false, val repeats: Boolean = false)
 
 private fun lateText(day: LocalDate, today: LocalDate) = ChronoUnit.DAYS.between(day, today).let { if (it == 1L) "1 day late" else "$it days late" }
-private fun repeatText(rep: JSONObject?) = when (rep?.optString("f")) { "day" -> "every day"; "wd" -> "every weekday"; "week" -> "every week"; "month" -> "every month"; else -> null }
+fun repeatText(rep: JSONObject?) = when (rep?.optString("f")) { "day" -> "every day"; "wd" -> "every weekday"; "week" -> "every week"; "month" -> "every month"; else -> null }
 fun taskTime(t: JSONObject): LocalTime? = t.optString("time").takeIf { it.isNotBlank() }?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
 /** Tasks and Canvas together: late first, then by time. What you ticked today stays until midnight; [keep] = just ticked here. */
@@ -125,7 +125,7 @@ fun todoRows(shared: Shared, now: Long, keep: Set<String> = emptySet()): List<To
                 .joinToString(", ").replaceFirstChar { it.uppercase() }
         }
         val at = if (day == null) Long.MAX_VALUE else day.atTime(time ?: LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        rows += Sorted(TodoRow(t.optString("id"), t.optString("text"), sub, late, done, false, day, day != null && day <= today), at)
+        rows += Sorted(TodoRow(t.optString("id"), t.optString("text"), sub, late, done, false, day, day != null && day <= today, time != null, t.has("rep")), at)
     }
     for (c in shared.canvas) {
         val day = c.due.day()
@@ -192,7 +192,7 @@ fun layoutDay(items: List<PlanItem>, day: LocalDate, now: Long): DayLayout {
     return DayLayout(allDay, spans.map { Placed(it.item, (it.from - first) * HOUR_DP, (it.to - it.from) * HOUR_DP, it.column, it.columns) }, first, last)
 }
 
-fun countWords(n: Int) = when (n) { 0 -> "Nothing"; 1 -> "One thing"; 2 -> "Two things"; 3 -> "Three things"; 4 -> "Four things"; else -> "$n things" }
+fun countWords(n: Int) = if (n == 1) "One thing" else (listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten").getOrNull(n) ?: "$n") + " things"
 
 fun daySummary(items: List<PlanItem>, day: LocalDate): String {
     val here = items.filter { it.on(day) }

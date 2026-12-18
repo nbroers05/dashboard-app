@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -106,7 +107,7 @@ fun Txt(text: String, modifier: Modifier = Modifier, size: Float = 16f, bold: Bo
 fun Note(text: String, modifier: Modifier = Modifier, size: Float = 15.2f, align: TextAlign = TextAlign.Start) = Txt(text, modifier, size, color = LocalPaint.current.muted, align = align)
 
 @Composable
-fun TileTitle(text: String, modifier: Modifier = Modifier) = Txt(text, modifier.semantics { heading() }, 17.6f, true)
+fun TileTitle(text: String, modifier: Modifier = Modifier) = Txt(text, modifier.semantics { heading() }, 17.4f, true)
 
 /** "16:35 leave home" */
 @Composable
@@ -114,13 +115,18 @@ fun BigNumber(text: String, unit: String = "", size: Float = 58f, modifier: Modi
     BasicText(buildAnnotatedString {
         append(text)
         if (unit.isNotEmpty()) withStyle(SpanStyle(unitColor, unitSize.sp, fontFamily = Words, fontWeight = if (unitBold) FontWeight.Bold else FontWeight.Normal, letterSpacing = 0.sp)) { append(" $unit") }
-    }, modifier, textStyle(size, false, color, Numbers, 0.95f).copy(letterSpacing = (-0.01).em))
+    }, modifier.layout { m, c ->
+        // One line takes 0.95 of the letter size, like in the design; Android keeps more room above and below
+        val t = m.measure(c); val full = size.sp.toPx()
+        val h = if (t.height < full * 1.6f) minOf(t.height, (full * 0.95f).toInt()) else t.height
+        layout(t.width, h) { t.place(0, (h - t.height) / 2) }
+    }, textStyle(size, false, color, Numbers, 0.95f).copy(letterSpacing = (-0.01).em))
 
 // ---------- Drawing ----------
 private val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
 /** CSS box-shadow: 0 [dy] [blur] [spread] [color]. */
-private fun DrawScope.boxShadow(radius: Dp, dy: Dp, blur: Dp, color: Color, spread: Dp = 0.dp) = drawIntoCanvas {
+internal fun DrawScope.boxShadow(radius: Dp, dy: Dp, blur: Dp, color: Color, spread: Dp = 0.dp) = drawIntoCanvas {
     val s = spread.toPx(); val y = dy.toPx(); val r = (radius.toPx() + s).coerceAtLeast(0f)
     shadowPaint.color = color.toArgb()
     shadowPaint.maskFilter = if (blur > 0.dp) BlurMaskFilter(blur.toPx() * 0.866f, BlurMaskFilter.Blur.NORMAL) else null
@@ -128,7 +134,7 @@ private fun DrawScope.boxShadow(radius: Dp, dy: Dp, blur: Dp, color: Color, spre
 }
 
 /** A filled shape with a light line on top and a border, as every Painted part has. */
-private fun DrawScope.plate(radius: Dp, fill: Brush, border: Color?, edge: Color?) {
+internal fun DrawScope.plate(radius: Dp, fill: Brush, border: Color?, edge: Color?) {
     val r = CornerRadius(radius.toPx()); val one = 1.dp.toPx()
     drawRoundRect(fill, cornerRadius = r)
     if (edge != null) {
@@ -138,14 +144,18 @@ private fun DrawScope.plate(radius: Dp, fill: Brush, border: Color?, edge: Color
     if (border != null) drawRoundRect(border, Offset(one / 2, one / 2), Size(size.width - one, size.height - one), CornerRadius(radius.toPx() - one / 2), Stroke(one))
 }
 
-fun ahBrush(p: Palette) = Brush.linearGradient(0f to p.ahLight, 0.45f to p.ah, 1f to p.ahDark, start = Offset.Zero, end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY))
+/** linear-gradient(160deg, light, ah 45%, dark) */
+private fun ahBrush(p: Palette, size: Size): Brush {
+    val sin = 0.342f; val cos = 0.94f; val half = (size.width * sin + size.height * cos) / 2; val c = Offset(size.width / 2, size.height / 2)
+    return Brush.linearGradient(0f to p.ahLight, 0.45f to p.ah, 1f to p.ahDark, start = c - Offset(sin, cos) * half, end = c + Offset(sin, cos) * half)
+}
 fun paintBrush(p: Palette) = Brush.verticalGradient(listOf(p.paintLight, p.paint))
-private fun buttonBrush(p: Palette) = Brush.verticalGradient(listOf(p.buttonTop, p.buttonBottom))
+internal fun buttonBrush(p: Palette) = Brush.verticalGradient(listOf(p.buttonTop, p.buttonBottom))
 
 fun Modifier.tile(p: Palette, ah: Boolean = false, radius: Dp = 10.dp, chosen: Boolean = false) = drawBehind {
     boxShadow(radius, 14.dp, 24.dp, p.tileShade, (-12).dp)
     boxShadow(radius, 2.dp, 3.dp, Color(0x33000000))
-    if (ah) plate(radius, ahBrush(p), Color(0xFF007BA6), Color(0x80FFFFFF)) else plate(radius, Brush.verticalGradient(listOf(p.tileTop, p.tileBottom)), p.border, p.edge)
+    if (ah) plate(radius, ahBrush(p, size), Color(0xFF007BA6), Color(0x80FFFFFF)) else plate(radius, Brush.verticalGradient(listOf(p.tileTop, p.tileBottom)), p.border, p.edge)
     if (chosen) 3.dp.toPx().let { drawRoundRect(p.accent, Offset(it / 2, it / 2), Size(size.width - it, size.height - it), CornerRadius(radius.toPx() - it / 2), Stroke(it)) }
 }
 
@@ -166,9 +176,9 @@ object Icons {
 }
 
 // ---------- Painting with the title ----------
-enum class Art(@DrawableRes val image: Int, val glow: Color, val ink: Color = Color.White, val veil: Boolean = true) {
+enum class Art(@DrawableRes val image: Int, val glow: Color, val ink: Color = Color.White, val veil: Boolean = true, val dim: Color = Color.Transparent) {
     CLOUDS(R.drawable.clouds, Color(0xCC06286B)), FIELD(R.drawable.field, Color(0xD0FFF7CF), Color(0xFF1A2410)), WATER(R.drawable.water, Color(0xFF020D14), veil = false),
-    SHADE(R.drawable.shade, Color(0xE015352F)), SEA(R.drawable.sea, Color(0xD904283F)), MARKET(R.drawable.market, Color(0xE60A2A1E)),
+    SHADE(R.drawable.shade, Color(0xE015352F)), SEA(R.drawable.sea, Color(0xD904283F)), MARKET(R.drawable.market, Color(0xE60A2A1E), dim = Color(0x590A2A1E)),
 }
 
 /** A whole screen: the painting on top, the tiles over its lower edge. Scrolls as one. */
@@ -180,7 +190,9 @@ fun Page(title: String, sentence: String, art: Art, height: Dp = 188.dp, corner:
     Box(Modifier.fillMaxSize().drawBehind { drawRect(p.page) }.verticalScroll(scroll)) {
         Box(Modifier.fillMaxWidth().height(all).clip(RectangleShape)) {
             Image(painterResource(art.image), null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop)
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.horizontalGradient(listOf(art.dim, Color.Transparent))) })
             if (art.veil && p.veil.alpha > 0) Box(Modifier.fillMaxSize().drawBehind { drawRect(p.veil) })
+            Image(painterResource(R.drawable.walker), null, Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 19.dp).size(128.dp, 66.dp), colorFilter = ColorFilter.tint(Color(0x38000000)))
             Image(painterResource(R.drawable.walker), null, Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 23.dp).size(128.dp, 66.dp))
             Column(Modifier.padding(start = 18.dp, top = top)) {
                 Letters(title, art)
