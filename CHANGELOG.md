@@ -1,5 +1,7 @@
 # Changelog
 
+The phone app has its own list in [android/README.md](android/README.md). Below: the Windows app, retired on 19-11-2026.
+
 ## 0.1.1 (2 nov 2026)
 
 - Titelbalk werkte niet: Tauri vergelijkt de rechten van een website alleen op de origin (`https://nbroers05.github.io`), niet op het pad. Het patroon `…/Dashboard/*` paste daardoor nooit en elke vensteropdracht werd geweigerd ("not allowed by ACL"). Nu staat er de origin; binnen die origin laat de app alleen `/Dashboard/` toe.

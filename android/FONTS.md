@@ -1,1 +1,7 @@
-Lettertypes in app/src/main/res/font: DotGothic16, Shippori Mincho B1 en Zen Kaku Gothic New (SIL Open Font License 1.1, github.com/google/fonts), verkleind tot de letters en Japanse woorden die de app gebruikt (subset_fonts.py staat niet in de repo; opnieuw maken met fonttools: pyftsubset op Latin + de woordenlijst uit het design system).
+# Fonts
+
+In `app/src/main/res/font`, cut down to the characters the app needs. Licences are in `licences/`.
+
+- `numbers`, `sentence`: Archivo (SIL Open Font License)
+- `words_regular`, `words_bold`: Arimo (SIL Open Font License)
+- `title`: Century Schoolbook L (GPL)
