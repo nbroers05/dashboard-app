@@ -99,20 +99,21 @@ private fun RowScope.HourBlock(name: String, done: Int, planned: Int) = Column(M
 @Composable
 private fun WeekBars(days: List<Pair<Int, Boolean>>, today: Int) {
     val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
     val most = maxOf(days.maxOf { it.first }, 420)
     val spoken = days.mapIndexedNotNull { i, d -> if (d.first == 0) null else "${names[i]} ${hoursText(d.first)} ${if (d.second) "worked" else "planned"}" }.joinToString(", ").ifEmpty { "No shifts this week" }
     Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
         Row(Modifier.padding(top = 12.dp).heightIn(min = 112.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
             days.forEach { (min, done) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (min > 0) Txt("%d:%02d".format(min / 60, min % 60), size = 14f, bold = true)
+                    if (min > 0) Txt("%d:%02d".format(min / 60, min % 60), Modifier.wrapContentWidth(unbounded = true), 14f, true, maxLines = 1)
                     val brush = if (min == 0) SolidColor(Color(0x40001B26)) else if (done) Brush.verticalGradient(listOf(Color.White, Color(0xFFD8EAF2))) else SolidColor(Color(0xFF00506F))
                     Box(Modifier.fillMaxWidth().height(if (min == 0) 3.dp else (91f * min / most).dp).background(brush, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
                 }
             }
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x99001B26)))
-        Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { names.forEachIndexed { i, n -> Txt(n, Modifier.weight(1f), 14f, i == today, align = TextAlign.Center, maxLines = 1) } }
+        Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { names.forEachIndexed { i, n -> Txt(if (large) n.take(2) else n, Modifier.weight(1f), 14f, i == today, align = TextAlign.Center, maxLines = 1) } }
     }
 }
 
