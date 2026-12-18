@@ -1,0 +1,18 @@
+<sc-if value="{{ eventOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; padding: 12px; box-sizing: border-box; background: var(--backdrop)">
+<section class="pt-popup" role="dialog" aria-label="Appointment" style="width: 100%">
+<div class="pt-popup-head"><h2>{{ openName }}</h2><button class="pt-button" type="button" onClick="{{ closeEvent }}" style="min-height: 44px">Close</button></div>
+<div class="pt-popup-body">
+<b style="display: block; font-size: 18px">{{ openWhen }}</b>
+<sc-if value="{{ openExtra }}" hint-placeholder-val="{{ true }}"><p style="margin: 6px 0 0">{{ openExtra }}</p></sc-if>
+<p class="pt-note" style="margin-top: 6px">{{ openWhere }}</p>
+<sc-if value="{{ openOwn }}" hint-placeholder-val="{{ true }}">
+<b style="display: block; margin: 18px 0 8px">Move to</b>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ moves }}" as="m" hint-placeholder-count="4"><button class="pt-button" type="button" onClick="{{ m.pick }}" style="min-height: 48px; padding: 0 4px">{{ m.n }}</button></sc-for></div>
+<button class="pt-text-button" type="button" onClick="{{ remove }}" style="min-height: 44px; margin-top: 10px">Delete this appointment</button>
+</sc-if>
+<sc-if value="{{ openFixed }}" hint-placeholder-val="{{ false }}"><p class="pt-note" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line)">This comes in by itself, so you can't change it here.</p></sc-if>
+</div>
+</section>
+</div>
+</sc-if>

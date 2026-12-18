@@ -1,0 +1,46 @@
+<sc-if value="{{ isPay }}" hint-placeholder-val="{{ false }}">
+<header class="pt-scene" data-art="{{ payArt }}" style="height: 188px">
+<img class="pt-art" src="{{ payPainting }}" alt="">
+<div class="pt-head" style="left: 18px; top: 40px; right: 18px">
+<h1 class="pt-title"><svg class="pt-letters" viewBox="0 0 186 48" width="186" height="48" fill="currentColor" role="img" aria-label="AH pay" style="color: var(--title-ink)"><text x="0" y="46" font-size="62" textLength="186" lengthAdjust="spacingAndGlyphs">AH PAY</text></svg></h1>
+<p class="pt-sentence" style="margin-top: 10px; max-width: 220px; font-size: 21px; line-height: 1.12; color: var(--title-ink)">On your account around 11 January.</p>
+</div>
+<button class="pt-button" type="button" onClick="{{ goBack }}" style="position: absolute; right: 16px; top: 40px; min-height: 44px">Back</button>
+<img src="WALK" alt="" style="position: absolute; right: 26px; bottom: 23px; width: 128px; height: 66px; filter: drop-shadow(4px 4px 3px #0004)">
+</header>
+<main style="position: relative; z-index: 1; margin-top: -26px; padding: 0 14px 22px; display: flex; flex-direction: column; gap: 14px">
+
+<section class="pt-tile is-ah" style="padding-bottom: 14px">
+<h2 class="pt-tile-title" style="margin-bottom: 10px">This period, 30 Nov to 3 Jan</h2>
+<div style="position: relative; transform: rotate(-1.5deg); padding: 12px 16px 12px 34px; border-radius: 6px; background: #fbfdff; color: #00648f; box-shadow: 0 4px 8px #0005">
+<i aria-hidden="true" style="position: absolute; left: 12px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #00a0dc"></i>
+<span class="pt-number" style="font-size: 70px; color: #00648f">{{ payGross }}</span>
+<span style="display: block; margin-top: 6px; color: #1d2b33; font-size: 16px">gross, about {{ payNet }} net</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px">
+<p style="margin: 0"><span style="display: block; font-size: 15px">This week</span><span class="pt-number" style="font-size: 38px; margin: 3px 0">{{ ahDone }}</span><span style="display: block; font-size: 15px">+ {{ weekPlanned }} planned</span></p>
+<p style="margin: 0"><span style="display: block; font-size: 15px">This period</span><span class="pt-number" style="font-size: 38px; margin: 3px 0">{{ periodDone }}</span><span style="display: block; font-size: 15px">+ {{ periodPlanned }} planned</span></p>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 112px; margin-top: 12px; border-bottom: 2px solid #001b2699">
+<sc-for list="{{ weekBars }}" as="b" hint-placeholder-count="7"><div style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 14px; line-height: 20px; font-weight: 700"><span>{{ b.n }}</span><i style="{{ b.style }}"></i></div></sc-for>
+</div>
+<div style="display: flex; gap: 6px; margin-top: 5px; font-size: 14px; text-align: center"><sc-for list="{{ weekBars }}" as="b" hint-placeholder-count="7"><span style="{{ b.dayStyle }}">{{ b.day }}</span></sc-for></div>
+<p style="margin: 8px 0 0; font-size: 14px">White: worked. Dark: still to come.</p>
+</section>
+
+<section class="pt-tile" style="padding-bottom: 8px">
+<h2 class="pt-tile-title">How it adds up</h2>
+<ul class="pt-rows">
+<sc-for list="{{ paySums }}" as="p" hint-placeholder-count="6"><li class="pt-row" style="{{ p.style }}"><span style="flex: 1; min-width: 0"><span style="display: block">{{ p.name }}</span><span style="color: var(--muted); font-size: 15px; font-weight: 400">{{ p.sub }}</span></span><b>{{ p.amount }}</b></li></sc-for>
+</ul>
+</section>
+
+<sc-for list="{{ payLists }}" as="l" hint-placeholder-count="2"><section class="pt-tile" style="padding-bottom: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px"><h2 class="pt-tile-title" style="margin: 0">{{ l.title }}</h2><span style="color: var(--muted); font-size: 15px">{{ l.total }}</span></div>
+<ul class="pt-rows">
+<sc-for list="{{ l.rows }}" as="r" hint-placeholder-count="5"><li class="pt-row"><span style="flex: 1; min-width: 0"><b style="display: block">{{ r.day }}</b><span style="color: var(--muted); font-size: 15px">{{ r.times }}</span><sc-if value="{{ r.extra }}" hint-placeholder-val="{{ false }}"><span style="display: block; color: var(--accent); font-size: 15px; font-weight: 700">{{ r.extra }}</span></sc-if></span><b>{{ r.amount }}</b></li></sc-for>
+</ul>
+</section></sc-for>
+<p class="pt-note">Worked out from your agenda, so it's not a payslip. Sundays count +50%, public holidays +100%, and never both at once.</p>
+</main>
+</sc-if>

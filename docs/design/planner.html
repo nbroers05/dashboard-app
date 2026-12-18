@@ -1,0 +1,100 @@
+<sc-if value="{{ isPlanner }}" hint-placeholder-val="{{ false }}">
+<header class="pt-scene" data-art="{{ plannerArt }}" style="height: 188px">
+<img class="pt-art" src="{{ plannerPainting }}" alt="">
+<div class="pt-head" style="left: 18px; top: 40px; right: 18px">
+<h1 class="pt-title"><svg class="pt-letters" viewBox="0 0 217 48" width="217" height="48" fill="currentColor" role="img" aria-label="Planner" style="color: var(--title-ink)"><text x="0" y="46" font-size="62" textLength="217" lengthAdjust="spacingAndGlyphs">PLANNER</text></svg></h1>
+<p class="pt-sentence" style="margin-top: 10px; max-width: 220px; font-size: 21px; line-height: 1.12; color: var(--title-ink)">Friday is your fullest day this week.</p>
+</div>
+<img src="WALK" alt="" style="position: absolute; right: 26px; bottom: 23px; width: 128px; height: 66px; filter: drop-shadow(4px 4px 3px #0004)">
+</header>
+<main style="position: relative; z-index: 1; margin-top: -26px; padding: 0 14px 22px; display: flex; flex-direction: column; gap: 14px">
+
+<section class="pt-tile" style="padding: 12px 12px 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px">
+<h2 class="pt-tile-title" style="margin: 0 0 0 6px">{{ rangeName }}</h2>
+<div style="display: flex; gap: 8px">
+<sc-if value="{{ isWeek }}" hint-placeholder-val="{{ true }}"><button class="pt-button is-icon" type="button" aria-label="Week back" disabled="{{ noBack }}" onClick="{{ weekBack }}" style="width: 44px; min-height: 44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="pt-button is-icon" type="button" aria-label="Week forward" disabled="{{ noForward }}" onClick="{{ weekForward }}" style="width: 44px; min-height: 44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+<button class="pt-button" type="button" onClick="{{ toggleMonth }}" style="min-height: 44px">{{ monthButton }}</button>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{ dayNames }}" as="n" hint-placeholder-count="7"><span aria-hidden="true" style="color: var(--muted); font-size: 14px; text-align: center">{{ n.n }}</span></sc-for>
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="7"><button type="button" aria-label="{{ d.label }}" aria-pressed="{{ d.on }}" onClick="{{ d.pick }}" style="{{ d.style }}"><span>{{ d.n }}</span><span style="display: flex; gap: 3px; height: 6px"><sc-for list="{{ d.marks }}" as="m" hint-placeholder-count="1"><i style="{{ m.style }}"></i></sc-for></span></button></sc-for>
+</div>
+<p class="pt-note" style="margin: 8px 6px 0; font-size: 14px">Blue stripe: Appie. Dot: anything else.</p>
+</section>
+
+<section class="pt-tile">
+<h2 class="pt-tile-title" style="margin-bottom: 4px">{{ dayTitle }}</h2>
+<p class="pt-note">{{ daySummary }}</p>
+<sc-if value="{{ hasEvents }}" hint-placeholder-val="{{ true }}">
+<div style="{{ timelineStyle }}">
+<sc-for list="{{ hours }}" as="h" hint-placeholder-count="8"><div style="{{ h.style }}"><span style="position: absolute; left: 0; top: -9px; font-size: 14px; line-height: 18px; color: var(--muted)">{{ h.n }}</span></div></sc-for>
+<sc-for list="{{ events }}" as="e" hint-placeholder-count="3"><button type="button" class="{{ e.cls }}" onClick="{{ e.open }}" style="{{ e.style }}"><b>{{ e.name }}</b><span style="display: block; font-size: 15px; line-height: 1.25">{{ e.line }}</span></button></sc-for>
+<sc-if value="{{ showNow }}" hint-placeholder-val="{{ true }}"><div style="{{ nowStyle }}"><span style="position: absolute; left: 0; top: -9px; padding: 0 4px; border-radius: 4px; background: var(--accent); color: var(--page); font-size: 14px; line-height: 20px; font-weight: 700">{{ nowText }}</span></div></sc-if>
+</div>
+</sc-if>
+</section>
+
+<section class="pt-tile" style="padding-bottom: 8px">
+<h2 class="pt-tile-title">To do this day</h2>
+<ul class="pt-rows">
+ROWS
+</ul>
+<sc-if value="{{ noDayTasks }}" hint-placeholder-val="{{ false }}"><p class="pt-note" style="padding: 10px 0 12px; border-top: 1px solid var(--line)">Nothing yet. Type it below and it lands on this day.</p></sc-if>
+</section>
+
+<section class="pt-tile" style="padding-bottom: 8px">
+<h2 class="pt-tile-title">Deadlines</h2>
+<ul class="pt-rows">
+<sc-for list="{{ deadlines }}" as="d" hint-placeholder-count="3"><li class="pt-row"><span style="flex: 1; min-width: 0"><b style="display: block">{{ d.name }}</b><span style="color: var(--muted); font-size: 15px">{{ d.date }}</span></span><span style="{{ d.style }}">{{ d.left }}</span></li></sc-for>
+</ul>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{ isData }}" hint-placeholder-val="{{ false }}">
+<header class="pt-scene" data-art="{{ dataArt }}" style="height: 188px">
+<img class="pt-art" src="{{ dataPainting }}" alt="">
+<div class="pt-head" style="left: 18px; top: 40px; right: 18px">
+<h1 class="pt-title"><svg class="pt-letters" viewBox="0 0 124 48" width="124" height="48" fill="currentColor" role="img" aria-label="Data" style="color: var(--title-ink)"><text x="0" y="46" font-size="62" textLength="124" lengthAdjust="spacingAndGlyphs">DATA</text></svg></h1>
+<p class="pt-sentence" style="margin-top: 10px; max-width: 220px; font-size: 21px; line-height: 1.12; color: var(--title-ink)">{{ dataSentence }}</p>
+</div>
+<img src="WALK" alt="" style="position: absolute; right: 26px; bottom: 23px; width: 128px; height: 66px; filter: drop-shadow(4px 4px 3px #0004)">
+</header>
+<main style="position: relative; z-index: 1; margin-top: -26px; padding: 0 14px 22px; display: flex; flex-direction: column; gap: 14px">
+<section class="pt-tile">
+<div class="pt-tabs" role="group" aria-label="Period" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px">
+<sc-for list="{{ periods }}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{ p.on }}" disabled="{{ p.off }}" onClick="{{ p.pick }}" style="min-height: 44px; font-size: 16px; padding: 0 6px">{{ p.n }}</button></sc-for>
+</div>
+<h2 class="pt-tile-title" style="margin-bottom: 6px">{{ bigTitle }}</h2>
+<span class="pt-number" style="font-size: 58px">{{ bigNumber }} <small style="font-size: 16px">{{ bigUnit }}</small></span>
+<p class="pt-note" style="margin: 8px 0 18px">{{ bigNote }}</p>
+<div style="position: relative; height: 168px; margin-right: 38px">
+<sc-for list="{{ ticks }}" as="k" hint-placeholder-count="3"><div style="{{ k.style }}"><span style="position: absolute; right: -38px; top: -9px; width: 33px; font-size: 14px; line-height: 18px; color: var(--muted)">{{ k.n }}</span></div></sc-for>
+<div style="{{ barsStyle }}"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><button type="button" aria-label="{{ b.label }}" aria-pressed="{{ b.on }}" onClick="{{ b.pick }}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 0; border: 0; background: none; cursor: pointer"><i style="{{ b.style }}"></i></button></sc-for></div>
+</div>
+<div aria-hidden="true" style="{{ xStyle }}"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><span style="flex: 1; min-width: 0; display: flex; justify-content: center; white-space: nowrap">{{ b.short }}</span></sc-for></div>
+<sc-if value="{{ isAh }}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line)"><p style="margin: 0"><span style="display: block; color: var(--muted); font-size: 15px">This week</span><b>{{ ahWeekLine }}</b></p><p style="margin: 0"><span style="display: block; color: var(--muted); font-size: 15px">Pay period to 3 Jan</span><b>{{ ahPeriodLine }}</b></p></div>
+<button class="pt-button" type="button" onClick="{{ goPay }}" style="width: 100%; min-height: 48px; margin-top: 12px">Your pay: {{ payGross }} gross</button></sc-if>
+<button class="pt-text-button" type="button" aria-expanded="{{ listOpen }}" onClick="{{ toggleList }}" style="min-height: 44px; margin-top: 4px">{{ listButton }}</button>
+<sc-if value="{{ listOpen }}" hint-placeholder-val="{{ false }}"><ul class="pt-rows"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><li class="pt-row" style="justify-content: space-between; padding: 8px 0"><span>{{ b.name }}</span><b>{{ b.value }}</b></li></sc-for></ul></sc-if>
+</section>
+
+<div role="group" aria-label="Pick what to see" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ measures }}" as="m" hint-placeholder-count="8"><button type="button" class="pt-tile" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}" style="{{ m.style }}"><b style="display: block; font-size: 16px">{{ m.name }}</b><span class="pt-number" style="font-size: 34px; margin: 6px 0 3px">{{ m.number }}</span><span style="color: var(--muted); font-size: 15px">{{ m.unit }}</span></button></sc-for>
+</div>
+
+<section class="pt-tile" style="padding: 14px 12px 8px">
+<h2 class="pt-tile-title" style="margin: 0 6px 8px">Everything</h2>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="12"><div style="border-top: 1px solid var(--line)">
+<button type="button" aria-expanded="{{ g.expanded }}" onClick="{{ g.toggle }}" style="display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 4px 6px; border: 0; background: none; color: var(--ink); font: 700 16px/1.2 var(--font-words); text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0">{{ g.name }}</span><span style="color: var(--muted); font-weight: 400; font-size: 15px; text-align: right">{{ g.lead }}</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true" style="{{ g.arrow }}"><path d="M6 9l6 6 6-6"/></svg></button>
+<sc-if value="{{ g.open }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: 10px">
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="4"><button type="button" aria-pressed="{{ r.on }}" onClick="{{ r.pick }}" style="{{ r.style }}"><span>{{ r.name }}</span><span style="text-align: right"><b>{{ r.number }}</b> <span style="color: var(--muted); font-size: 15px">{{ r.unit }}</span></span></button></sc-for>
+<sc-for list="{{ g.tops }}" as="t" hint-placeholder-count="1"><p style="margin: 0; padding: 9px 10px; border-top: 1px solid var(--line); font-size: 16px"><span style="display: block; color: var(--muted); font-size: 15px">{{ t.title }}</span>{{ t.names }}</p></sc-for>
+</div></sc-if>
+</div></sc-for>
+</section>
+<p class="pt-note" style="text-align: center">Up to and including yesterday</p>
+</main>
+</sc-if>
