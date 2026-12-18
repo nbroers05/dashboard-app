@@ -1,0 +1,657 @@
+[
+ {
+  "input": "dentist Tuesday 14:00",
+  "text": "dentist",
+  "due": "2026-12-22",
+  "time": "14:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "laundry every sunday 10:00 30 min low",
+  "text": "laundry",
+  "due": "2026-12-20",
+  "time": "10:00",
+  "dur": 30,
+  "rep": {
+   "f": "week",
+   "d": [
+    6
+   ]
+  },
+  "en": "low",
+  "exam": false
+ },
+ {
+  "input": "call mum in 3 days",
+  "text": "call mum",
+  "due": "2026-12-21",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "hand in essay 4-12",
+  "text": "hand in essay",
+  "due": "2027-12-04",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "dec 24 presents",
+  "text": "presents",
+  "due": "2026-12-24",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "gym next monday",
+  "text": "gym",
+  "due": "2026-12-21",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "film tonight",
+  "text": "film",
+  "due": "2026-12-18",
+  "time": "20:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "haircut 3pm",
+  "text": "haircut",
+  "due": "2026-12-18",
+  "time": "15:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "exam AQM 4 dec 9:00",
+  "text": "AQM",
+  "due": "2027-12-04",
+  "time": "09:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": true
+ },
+ {
+  "input": "30 eggs",
+  "text": "30 eggs",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "",
+  "text": "",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "14:00",
+  "text": "",
+  "due": "2026-12-18",
+  "time": "14:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "Laundry",
+  "text": "Laundry",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "laundry monday",
+  "text": "laundry",
+  "due": "2026-12-21",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "friday drinks",
+  "text": "drinks",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "next friday drinks",
+  "text": "drinks",
+  "due": "2026-12-25",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "walk today",
+  "text": "walk",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "walk tomorrow at 9",
+  "text": "walk",
+  "due": "2026-12-19",
+  "time": "09:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "post parcel on tuesday",
+  "text": "post parcel",
+  "due": "2026-12-22",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "run every day",
+  "text": "run",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": {
+   "f": "day"
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "stand-up every weekday 9:30",
+  "text": "stand-up",
+  "due": "2026-12-18",
+  "time": "09:30",
+  "dur": null,
+  "rep": {
+   "f": "wd"
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "clean weekly",
+  "text": "clean",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": {
+   "f": "week",
+   "d": [
+    4
+   ]
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "rent monthly",
+  "text": "rent",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": {
+   "f": "month"
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "train every mon wed fri 18:00 1 h",
+  "text": "train",
+  "due": "2026-12-18",
+  "time": "18:00",
+  "dur": 60,
+  "rep": {
+   "f": "week",
+   "d": [
+    0,
+    2,
+    4
+   ]
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "pay bill 1-1",
+  "text": "pay bill",
+  "due": "2027-01-01",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "trip 31-2",
+  "text": "trip 31-2",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "birthday 4 jan 2028",
+  "text": "birthday",
+  "due": "2028-01-04",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "report by friday",
+  "text": "report",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "meet at 25:00",
+  "text": "meet at 25:00",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "read 1.5 h at 20:00",
+  "text": "read",
+  "due": "2026-12-18",
+  "time": "20:00",
+  "dur": 90,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "study 90 min 19:00 high energy",
+  "text": "study",
+  "due": "2026-12-18",
+  "time": "19:00",
+  "dur": 90,
+  "rep": null,
+  "en": "high",
+  "exam": false
+ },
+ {
+  "input": "nap !low",
+  "text": "nap",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": "low",
+  "exam": false
+ },
+ {
+  "input": "day after tomorrow swim",
+  "text": "swim",
+  "due": "2026-12-20",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "in 2 weeks checkup",
+  "text": "checkup",
+  "due": "2027-01-01",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "next week plan holiday",
+  "text": "plan holiday",
+  "due": "2026-12-21",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "buy milk and bread",
+  "text": "buy milk and bread",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "sunday lunch 12.30",
+  "text": "lunch",
+  "due": "2026-12-20",
+  "time": "12:30",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "lunch 12pm",
+  "text": "lunch",
+  "due": "2026-12-18",
+  "time": "12:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "alarm 12am",
+  "text": "alarm",
+  "due": "2026-12-18",
+  "time": "00:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "Christmas lunch 25 december 12:30",
+  "text": "Christmas lunch",
+  "due": "2026-12-25",
+  "time": "12:30",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "every month backup",
+  "text": "backup",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": {
+   "f": "month"
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "weekdays vitamins",
+  "text": "vitamins",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": {
+   "f": "wd"
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "every tue,thu class 10:00",
+  "text": "class",
+  "due": "2026-12-22",
+  "time": "10:00",
+  "dur": null,
+  "rep": {
+   "f": "week",
+   "d": [
+    1,
+    3
+   ]
+  },
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "pick up at 17",
+  "text": "pick up",
+  "due": "2026-12-18",
+  "time": "17:00",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "version 2.10 notes",
+  "text": "version notes",
+  "due": "2026-12-18",
+  "time": "02:10",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "room 2.14 tuesday",
+  "text": "room",
+  "due": "2026-12-22",
+  "time": "02:14",
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "may groceries",
+  "text": "may groceries",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "march 3 party",
+  "text": "party",
+  "due": "2027-03-03",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "29 feb party",
+  "text": "29 feb party",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "tod tea",
+  "text": "tea",
+  "due": "2026-12-18",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "tmr tea",
+  "text": "tea",
+  "due": "2026-12-19",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "thurs tea",
+  "text": "tea",
+  "due": "2026-12-24",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "wednesday wednesday",
+  "text": "wednesday",
+  "due": "2026-12-23",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "call at",
+  "text": "call",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "high",
+  "text": "",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": "high",
+  "exam": false
+ },
+ {
+  "input": "exam",
+  "text": "",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": true
+ },
+ {
+  "input": "exam maths tomorrow",
+  "text": "maths",
+  "due": "2026-12-19",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": true
+ },
+ {
+  "input": "mow lawn sat 45 minutes",
+  "text": "mow lawn",
+  "due": "2026-12-19",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "swim sat 10:00 for 45 minutes",
+  "text": "swim",
+  "due": "2026-12-19",
+  "time": "10:00",
+  "dur": 45,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "  spaces   everywhere  monday ",
+  "text": "spaces everywhere",
+  "due": "2026-12-21",
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "pay 12-13",
+  "text": "pay 12-13",
+  "due": null,
+  "time": null,
+  "dur": null,
+  "rep": null,
+  "en": null,
+  "exam": false
+ },
+ {
+  "input": "feed cat daily 8:00",
+  "text": "feed cat",
+  "due": "2026-12-18",
+  "time": "08:00",
+  "dur": null,
+  "rep": {
+   "f": "day"
+  },
+  "en": null,
+  "exam": false
+ }
+]
