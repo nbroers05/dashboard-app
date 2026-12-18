@@ -13,6 +13,7 @@ import nl.nbroers.reageren.Actions
 import nl.nbroers.reageren.AppData
 import nl.nbroers.reageren.AppState
 import nl.nbroers.reageren.Screen
+import nl.nbroers.reageren.Updater
 import nl.nbroers.reageren.logic.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -31,7 +32,7 @@ fun TodayScreen(data: AppData, state: AppState, act: Actions) {
     val art = when (data.part) { Part.MORNING -> Art.FIELD; Part.AFTERNOON -> Art.CLOUDS; Part.EVENING -> Art.WATER }
     val title = data.today.format(DateTimeFormatter.ofPattern("EEEE", Locale.UK))
     Page(title, if (data.calendar) headline(data.events, data.weather, data.now) else "Good to see you.", art, 208.dp, { IconButton(Icons.GEAR, "Settings", stroke = 0f) { state.go(Screen.SETTINGS) } }) {
-        if (data.update != null) Notice("Version ${data.update} is ready", "It installs over this one. Everything stays.", "Install") { act.installUpdate() }
+        if (data.update != null) Notice("Version ${data.update} is ready", Updater.error ?: "It installs over this one. Everything stays.", if (Updater.state == "downloading") "Downloading, ${Updater.progress}%" else "Install") { act.installUpdate() }
         if (!data.store.linked) Notice("Link your dashboard", "Your tasks, deadlines and pay come from there. You need your passphrase once.", "Link") { state.go(Screen.SETTINGS) }
         else if (data.store.loginExpired) Notice("Link your dashboard again", "The link doesn't work any more, so nothing is sent.", "Link") { state.go(Screen.SETTINGS) }
 

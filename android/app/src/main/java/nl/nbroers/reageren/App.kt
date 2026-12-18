@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import nl.nbroers.reageren.logic.*
 import nl.nbroers.reageren.ui.*
@@ -48,6 +51,23 @@ interface Actions {
 
 enum class Screen { TODAY, PLANNER, DATA, PAY, SETTINGS }
 
+/** Where a link from a notification or the widget goes. */
+sealed interface Link {
+    data object Today : Link
+    data object Add : Link
+    /** [prompt]: when the notification was sent, in ms */
+    data class Checkin(val prompt: Long?) : Link
+}
+fun parseLink(uri: String, now: Long): Link? {
+    val where = uri.removePrefix("dashboard://").takeIf { it != uri }?.trimEnd('/') ?: return null
+    return when {
+        where == "today" -> Link.Today
+        where == "add" -> Link.Add
+        where == "checkin" || where.startsWith("checkin-") -> Link.Checkin(where.substringAfter("-", "").toLongOrNull()?.takeIf { it in 1..now / 1000 }?.let { it * 1000 })
+        else -> null
+    }
+}
+
 /** Where you are in the app. Lives as long as the app is open, also when the screen turns. */
 class AppState(today: LocalDate) {
     var screen by mutableStateOf(Screen.TODAY); private set
@@ -63,6 +83,8 @@ class AppState(today: LocalDate) {
     var kept by mutableStateOf(emptySet<String>())
     var checkin by mutableStateOf(false)
     var prompt: Long? = null
+    /** The widget's New task: the keyboard opens at once. */
+    var typing by mutableStateOf(false)
     val data = DataState()
     /** A deleted appointment: gone from the screen, really deleted after 6 seconds. */
     var hidden by mutableStateOf<String?>(null); private set
@@ -81,14 +103,13 @@ class AppState(today: LocalDate) {
         say("Deleted.") { hidden = null; pending = null }
     }
     /** Do now what was still waiting for Undo. */
-    fun finish() { pending?.let { pending = null; it() } }
+    fun finish() { pending?.let { pending = null; undo = null; it() } }
     fun shown() { hidden = null }
 }
 
 @Composable
-fun DashboardApp(data: AppData, state: AppState, act: Actions) {
+fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineScope = rememberCoroutineScope()) {
     val evening = data.part == Part.EVENING
-    val scope = rememberCoroutineScope()
     // A new day while the app is open: the planner moves along if it stood on today
     var known by remember { mutableStateOf(data.today) }
     LaunchedEffect(data.today) { if (state.day == known) state.day = data.today; known = data.today }
@@ -139,6 +160,8 @@ private fun AddTask(data: AppData, state: AppState, act: Actions) {
         if (state.screen == Screen.PLANNER && due != null) state.day = due
         state.say(if (offline) "Added. It's sent when you're online again." else "Added. It is on your dashboard too.") { act.change(Change.Remove(t.optString("id"))) }
     }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(state.typing) { if (state.typing) { focus.requestFocus(); keyboard?.show(); state.typing = false } }
     if (task != null) {
         Column(Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             Txt(task.optString("text").ifBlank { "Give it a name" }, bold = true, color = p.onDock, maxLines = 2)
@@ -152,7 +175,7 @@ private fun AddTask(data: AppData, state: AppState, act: Actions) {
     }
     Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         PaintField(state.draft, { state.draft = it; if (it.isNotEmpty()) { state.finish(); state.say("") } },
-            if (state.screen == Screen.PLANNER && day != data.today) "New for ${longDay(day)}" else "New task, like: dentist Tuesday 14:00", "New task", Modifier.weight(1f), onDone = ::add)
+            if (state.screen == Screen.PLANNER && day != data.today) "New for ${longDay(day)}" else "New task, like: dentist Tuesday 14:00", "New task", Modifier.weight(1f).focusRequester(focus), onDone = ::add)
         PaintButton("Add", main = true, height = 47.dp, size = 16f, padding = 18.dp, onClick = ::add)
     }
 }

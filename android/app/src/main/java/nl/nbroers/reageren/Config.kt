@@ -8,4 +8,12 @@ class Prefs(context: Context) {
 
     fun get(key: String): String? = p.getString(key, null)
     fun put(key: String, value: String?) = p.edit().putString(key, value).apply()
+    /** Waits until it is written: the app is about to stop. */
+    fun putNow(key: String, value: String) { p.edit().putString(key, value).commit() }
+
+    /** 0.9.0 also kept the planner login and the settings of Reply here. Only what this app uses stays. */
+    fun cleanUp() {
+        val old = p.all.keys - setOf("dash.pw", "archief.token", "checkin.queue", CRASH)
+        if (old.isNotEmpty()) p.edit().apply { old.forEach { remove(it) } }.apply()
+    }
 }

@@ -20,10 +20,9 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Het privé data-archief (nbroers05/dashboard-data) voor het Data-tabje (sinds 0.6.0): kerncijfers en Memory Lane lezen
- * (data/aggregates/), check-ins toevoegen (data/self-report/<jjjj-mm>.csv, zelfde kolommen als widgets/checkin.js).
- * Het token komt uit vault.json van het dashboard (de inlogbundel, versleuteld met de wachtzin: PBKDF2-SHA256 → AES-GCM),
- * één keer ontsleuteld bij het koppelen en daarna alleen versleuteld met een sleutel van het toestel bewaard.
+ * The private data archive: reads the measurements (data/aggregates/) and adds check-ins (data/self-report/<yyyy-mm>.csv,
+ * the same columns as widgets/checkin.js). The token comes out of the dashboard's vault.json, which the passphrase opens
+ * once when linking. After that it is only kept locked with a key of this phone.
  */
 object Archief {
     private const val REPO = "nbroers05/dashboard-data"
@@ -96,19 +95,26 @@ object Archief {
     private fun utc(i: Instant) = DateTimeFormatter.ISO_INSTANT.format(i.truncatedTo(ChronoUnit.SECONDS))
     private fun lokaal(i: Instant) = ZonedDateTime.ofInstant(i.truncatedTo(ChronoUnit.SECONDS), AMS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
-    /** Nieuwe check-in in de wachtrij zetten en meteen proberen te versturen. Geeft true als hij in het archief staat. */
-    fun checkin(context: Context, waarden: Map<String, Int>, notitie: String): Boolean {
-        val nu = Instant.now()
+    /** One row, the same as checkin.js makes. [prompt] = when the notification was sent (ms), null = filled in by yourself. */
+    fun row(waarden: Map<String, Int>, notitie: String, prompt: Long?, nu: Instant = Instant.now()): JSONObject {
         val rij = JSONObject()
             .put("timestamp_utc", utc(nu)).put("timestamp_local", lokaal(nu)).put("source", "self-report").put("collected_at", utc(nu))
             .put("id", UUID.randomUUID().toString()).put("note", notitie.replace(Regex("\\s*\\n\\s*"), " ").trim())
-            .put("trigger", "manual").put("prompt_utc", "").put("delay_min", "").put("device", "phone")
+            .put("trigger", if (prompt == null) "manual" else "prompt").put("prompt_utc", prompt?.let { utc(Instant.ofEpochMilli(it)) } ?: "")
+            .put("delay_min", prompt?.let { Math.round((nu.toEpochMilli() - it) / 60000.0).toInt().coerceAtLeast(0) } ?: "").put("device", "phone")
         for ((k, v) in waarden) rij.put(k, v)
+        return rij
+    }
+
+    /** Nieuwe check-in in de wachtrij zetten en meteen proberen te versturen. Geeft true als hij in het archief staat. */
+    @Synchronized
+    fun checkin(context: Context, waarden: Map<String, Int>, notitie: String, prompt: Long?): Boolean {
+        val rij = row(waarden, notitie, prompt)
         val prefs = Prefs(context)
         val rijen = try { JSONArray(prefs.get(WACHTRIJ) ?: "[]") } catch (e: Exception) { JSONArray() }
         rijen.put(rij)
         prefs.put(WACHTRIJ, rijen.toString())
-        return verstuur(context)
+        return verstuur(context).also { if (!it) SendLater.schedule(context) }
     }
 
     fun wachtend(context: Context) = try { JSONArray(Prefs(context).get(WACHTRIJ) ?: "[]").length() } catch (e: Exception) { 0 }
@@ -166,10 +172,10 @@ object Archief {
         return false
     }
 
-    /** Aantal check-ins vandaag (deze maand uit het archief + wat nog in de wachtrij staat). */
-    fun checkinsVandaag(context: Context): Int {
+    /** Aantal check-ins vandaag (deze maand uit het archief + wat nog in de wachtrij staat). null = geen verbinding. */
+    fun checkinsVandaag(context: Context): Int? {
         val vandaag = java.time.LocalDate.now(AMS).toString()
-        val tekst = try { lees(context, "data/self-report/${vandaag.take(7)}.csv") } catch (e: Exception) { null } ?: ""
+        val tekst = try { lees(context, "data/self-report/${vandaag.take(7)}.csv") } catch (e: Exception) { return null } ?: ""
         val kop = tekst.lineSequence().firstOrNull()?.split(",")?.map { it.trim('"') } ?: emptyList()
         val i = kop.indexOf("timestamp_local")
         val uitArchief = if (i < 0) 0 else tekst.lines().drop(1).count { it.split(",").getOrNull(i)?.startsWith(vandaag) == true }

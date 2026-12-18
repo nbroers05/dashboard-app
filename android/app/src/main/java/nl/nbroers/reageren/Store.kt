@@ -81,7 +81,7 @@ object Store {
     private var raw = JSONObject()
     private lateinit var dir: File
     /** Raised after every change on the phone, for the widget. */
-    var onChange: (Context) -> Unit = {}
+    var onChange: (Context) -> Unit = { Widget.refresh(it) }
 
     @Synchronized
     private fun queue(context: Context): TaskQueue {
@@ -178,6 +178,3 @@ object Store {
         publish(context, offline = false, expired = false)
     }
 }
-
-/** Sends what waits as soon as there's a connection, also when the app is closed. Filled in with the widget (Widget.kt). */
-object SendLater { var schedule: (Context) -> Unit = {} }

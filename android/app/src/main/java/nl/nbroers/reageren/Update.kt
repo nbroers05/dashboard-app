@@ -4,20 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -28,7 +19,7 @@ import java.net.URL
 /**
  * Auto-update (since 0.8.0). On start (once per app process) and from Settings › "Check now" the app looks at the
  * GitHub releases of nbroers05/dashboard-app (public, no key needed) for the highest tag `telefoon-v<version>`.
- * If that's newer than the installed version, Today and Settings show "New version — install": that downloads
+ * If that's newer than the installed version, Today and Settings show it with an Install button: that downloads
  * dashboard-telefoon.apk into the app's cache and opens Android's installer via a FileProvider
  * (REQUEST_INSTALL_PACKAGES; the first time Android asks to allow installing from this app).
  * The release is signed with the same key as before, so it installs over the old one.

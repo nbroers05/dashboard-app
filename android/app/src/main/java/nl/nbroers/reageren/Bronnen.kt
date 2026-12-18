@@ -123,6 +123,15 @@ object WeerBron {
     private const val LON = 4.48
     const val REGEN_MIN = 0.1
 
+    /** The last weather that came in, also for the widget. */
+    @Volatile var last: Weer? = null; private set
+    private var at = 0L
+    /** At most once every 10 minutes. Without a connection the last one stays. */
+    suspend fun refresh(): Weer? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (last == null || System.currentTimeMillis() - at > 9 * 60000) haal().let { if (it.perUur.isNotEmpty() || it.regen.isNotEmpty()) { last = it; at = System.currentTimeMillis() } }
+        last
+    }
+
     fun haal(): Weer {
         var temp: Double? = null
         var code: Int? = null
