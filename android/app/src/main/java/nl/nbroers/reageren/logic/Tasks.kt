@@ -49,6 +49,7 @@ fun applyChanges(items: JSONArray, changes: List<Change>): JSONArray {
 
 private fun tick(t: JSONObject, c: Change.Tick) {
     if (!c.done) { t.put("done", false); t.remove("doneAt"); return }
+    if (t.optLong("doneAt") == c.at) return   // already in there: sent before, but the answer got lost
     t.put("doneAt", c.at)
     val rep = t.optJSONObject("rep"); val due = dueDay(t)
     if (rep == null || due == null) { t.put("done", true); return }

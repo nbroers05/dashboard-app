@@ -3,8 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Today: the phone's own calendar (AH shifts, lectures, Canvas deadlines). Read-only. -->
+    <!-- The phone's own calendar: AH shifts, lectures, appointments. Writing only to move or delete your own appointment. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Auto-update (since 0.8.0): open Android's installer for a newer release from GitHub -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -26,16 +27,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Reads chat notifications (Still to reply) and gives access to what's playing (media sessions) -->
-        <service
-            android:name=".ReplyListener"
-            android:exported="true"
-            android:label="Dashboard"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
         <!-- Hands the downloaded update to the installer (res/xml/file_paths.xml) -->
         <provider
             android:name="androidx.core.content.FileProvider"

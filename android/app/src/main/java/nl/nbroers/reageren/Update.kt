@@ -19,10 +19,6 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.nbroers.reageren.ui.Knop
-import nl.nbroers.reageren.ui.LocalNH
-import nl.nbroers.reageren.ui.NHTekst
-import nl.nbroers.reageren.ui.Venster
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
@@ -169,39 +165,5 @@ object Updater {
         }
         if (out.length() < 100_000) throw IOException("file too small")
         return out
-    }
-}
-
-/**
- * Today (altijd = false): only shows something when a newer version is available.
- * Settings (altijd = true): always shows the status, with a "Check now" button.
- */
-@Composable
-internal fun UpdateVenster(altijd: Boolean) {
-    val context = LocalContext.current
-    val k = LocalNH.current
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { Updater.check(context) }
-    val state = Updater.state
-    val r = Updater.release
-    if (!altijd && state != "available" && state != "downloading") return
-    Venster("update.exe", "更新") {
-        when (state) {
-            "available", "downloading" -> {
-                Text("New version ${r?.version} (you have ${Updater.installed(context)}).", style = NHTekst.body, color = k.ink)
-                Knop(if (state == "downloading") "Downloading… ${Updater.progress}%" else "New version — install", hoofd = true) {
-                    if (state != "downloading") scope.launch { Updater.install(context) }
-                }
-            }
-            "checking" -> Text("Checking for a new version_", style = NHTekst.label, color = k.muted)
-            "latest" -> Text("Up to date (${Updater.installed(context)}).", style = NHTekst.small, color = k.muted)
-            else -> {}
-        }
-        Updater.error?.let { Text(it, style = NHTekst.small, color = k.red) }
-        if (altijd && state != "downloading" && state != "checking") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Knop("Check now") { scope.launch { Updater.check(context, force = true) } }
-            }
-        }
     }
 }

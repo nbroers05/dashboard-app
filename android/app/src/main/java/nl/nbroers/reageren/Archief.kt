@@ -36,7 +36,7 @@ object Archief {
 
     /** vault.json ontsleutelen met de wachtzin en het archief-token bewaren. Geeft een foutmelding of null. */
     fun koppel(context: Context, wachtzin: String): String? = try {
-        val box = JSONObject(Openbaar.get("https://nbroers05.github.io/Dashboard/vault.json?t=${System.currentTimeMillis()}"))
+        val box = JSONObject(Web.get("https://nbroers05.github.io/Dashboard/vault.json?t=${System.currentTimeMillis()}"))
         val salt = Base64.decode(box.getString("salt"), Base64.DEFAULT)
         val iv = Base64.decode(box.getString("iv"), Base64.DEFAULT)
         val data = Base64.decode(box.getString("data"), Base64.DEFAULT)
