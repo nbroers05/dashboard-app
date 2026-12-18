@@ -48,7 +48,12 @@ fun applyChanges(items: JSONArray, changes: List<Change>): JSONArray {
 }
 
 private fun tick(t: JSONObject, c: Change.Tick) {
-    if (!c.done) { t.put("done", false); t.remove("doneAt"); return }
+    if (!c.done) {
+        // A repeating task goes back to the day it was ticked for
+        val hist = t.optJSONArray("hist")
+        if (t.has("rep") && t.has("doneAt") && hist != null && hist.length() > 0) t.put("due", hist.remove(hist.length() - 1))
+        t.put("done", false); t.remove("doneAt"); return
+    }
     if (t.optLong("doneAt") == c.at) return   // already in there: sent before, but the answer got lost
     t.put("doneAt", c.at)
     val rep = t.optJSONObject("rep"); val due = dueDay(t)

@@ -73,4 +73,12 @@ class TasksTest {
         assertEquals(all.map { it.toJson().toString() }, all.map { Change.from(JSONObject(it.toJson().toString()))!!.toJson().toString() })
         assertNull(Change.from(JSONObject("""{"kind":"later"}""")))
     }
+
+    @Test fun untickRepeatGoesBack() {
+        val list = org.json.JSONArray("""[{"id":"r","text":"Bins","done":false,"due":"2026-12-18","rep":{"f":"week","d":[4]},"hist":["2026-12-11"]}]""")
+        val ticked = applyChanges(list, listOf(Change.Tick("r", true, at("2026-12-18T15:00"))))
+        assertEquals("2026-12-25", ticked.getJSONObject(0).getString("due"))
+        val back = applyChanges(ticked, listOf(Change.Tick("r", false, at("2026-12-18T15:01")), Change.Tick("r", false, at("2026-12-18T15:01")))).getJSONObject(0)
+        assertEquals("2026-12-18", back.getString("due")); assertEquals("""["2026-12-11"]""", back.getJSONArray("hist").toString()); assertFalse(back.has("doneAt"))
+    }
 }

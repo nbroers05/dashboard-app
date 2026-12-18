@@ -157,8 +157,7 @@ object WeerBron {
         }
     }
 
-    fun zin(w: Weer): String {
-        val now = System.currentTimeMillis()
+    fun zin(w: Weer, now: Long): String {
         val slots = w.regen.filter { it.first + 5 * 60000 > now }
         if (slots.isEmpty()) return omschrijving(w.code)
         val nat = slots.firstOrNull { it.second >= REGEN_MIN } ?: return "Dry, next 2 hours"
@@ -196,18 +195,4 @@ object WeerBron {
 object Tijd {
     private val zone get() = ZoneId.systemDefault()
     fun uur(ms: Long): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
-    private val DAGEN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    fun dagKort(ms: Long): String = DAGEN[Instant.ofEpochMilli(ms).atZone(zone).dayOfWeek.value - 1]
-    fun wachtTijd(ms: Long): String {
-        val min = ((System.currentTimeMillis() - ms) / 60000).coerceAtLeast(0)
-        return when {
-            min < 60 -> "$min min"
-            min < 48 * 60 -> "${min / 60} h"
-            else -> "${min / (24 * 60)} days"
-        }
-    }
-    fun over(ms: Long): String {
-        val min = ((ms - System.currentTimeMillis()) / 60000).coerceAtLeast(0)
-        return if (min < 60) "${min}m" else "${min / 60}h ${min % 60}m"
-    }
 }
