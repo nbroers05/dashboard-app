@@ -126,10 +126,12 @@ object WeerBron {
     /** The last weather that came in, also for the widget. */
     @Volatile var last: Weer? = null; private set
     private var at = 0L
+    /** The last weather, or after a restart only the last sunrise and sunset: they decide between day and evening. */
+    fun known(context: Context): Weer? = last ?: Prefs(context).get("sun")?.split(" ")?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 2 }?.let { (up, down) -> Weer(null, null, emptyList(), down, zonOp = up) }
     /** At most once every 10 minutes. Without a connection the last one stays. */
-    suspend fun refresh(): Weer? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (last == null || System.currentTimeMillis() - at > 9 * 60000) haal().let { if (it.perUur.isNotEmpty() || it.regen.isNotEmpty()) { last = it; at = System.currentTimeMillis() } }
-        last
+    suspend fun refresh(context: Context): Weer? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (last == null || System.currentTimeMillis() - at > 9 * 60000) haal().let { if (it.perUur.isNotEmpty() || it.regen.isNotEmpty()) { last = it; at = System.currentTimeMillis(); if (it.zonOp != null && it.zonOnder != null) Prefs(context).put("sun", "${it.zonOp} ${it.zonOnder}") } }
+        known(context)
     }
 
     fun haal(): Weer {

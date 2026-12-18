@@ -109,7 +109,7 @@ fun Fold(title: String, right: String, open: Boolean, onClick: () -> Unit) {
 @Composable
 fun TodoTick(row: TodoRow, state: AppState, act: Actions) = TickRow(row.name, row.sub, row.late, row.done) { done ->
     val now = System.currentTimeMillis()
-    if (row.canvas) { state.kept += row.id; act.canvas(row.id, done) } else act.change(Change.Tick(row.id, done, now))
+    if (row.canvas) { state.kept += row.id; act.canvas(row.id, done) } else act.change(Change.Tick(row.id, done, now, row.day))
     // A repeating task jumps to its next day, so it is gone from here: say so
     if (!row.canvas && done && row.repeats) state.say("Done. It comes back next time.") { act.change(Change.Tick(row.id, false, now)) }
 }

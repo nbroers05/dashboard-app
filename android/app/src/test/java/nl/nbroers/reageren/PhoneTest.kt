@@ -84,6 +84,44 @@ class PhoneTest {
         while (!done() && System.currentTimeMillis() < end) Thread.sleep(20)
         assertTrue(done()); assertEquals("both wait for a connection", 2, Store.state.value.waiting)
     }
+    private fun jobs() = app.getSystemService(JobScheduler::class.java).allPendingJobs.size
+    @Test fun everyChangeHasAJobAtOnce() {
+        prefs.edit().putString("dash.pw", "x").commit(); Store.load(app); assertEquals(0, jobs())
+        Store.canvasDone(app, "c1", true); assertEquals(1, jobs())
+        app.getSystemService(JobScheduler::class.java).cancelAll()
+        Store.change(app, Change.Remove("x")); assertEquals(1, jobs())
+    }
+    @Test fun nothingNewNothingRedrawn() {
+        prefs.edit().putString("dash.pw", "x").putString("archief.token", "x").commit(); Store.load(app); val first = Store.state.value; Store.load(app); assertSame(first, Store.state.value)
+    }
+    @Test fun widgetNeverWaitsTooLong() {
+        val start = System.currentTimeMillis()
+        assertFalse(kotlinx.coroutines.runBlocking { within(200) { Thread.sleep(2500) } })
+        assertTrue(System.currentTimeMillis() - start < 1500)
+        assertTrue(kotlinx.coroutines.runBlocking { within(2000) { } })
+    }
+    @Test fun expiredArchiveKeepsTheCopy() {
+        prefs.edit().putString("dash.pw", "x").commit(); Store.load(app)
+        assertTrue("no token", Store.state.value.archiveExpired)
+        prefs.edit().putString("archief.token", "can't be opened").commit()
+        val file = Store.dir.apply { mkdirs() }.resolve("data-body.json"); file.writeText("""{"a":1}"""); file.setLastModified(System.currentTimeMillis() - 7200000)
+        assertEquals(1, kotlinx.coroutines.runBlocking { Store.aggregate(app, "body") }!!.data.getInt("a"))
+        assertTrue("a token that doesn't work", Store.state.value.archiveExpired)
+    }
+    @Test fun checkinIsKeptWhileAnotherIsBeingSent() {
+        val ready = java.util.concurrent.CountDownLatch(1); val stop = java.util.concurrent.CountDownLatch(1)
+        val sending = kotlin.concurrent.thread { synchronized(Archief) { ready.countDown(); stop.await() } }
+        ready.await()
+        val saving = kotlin.concurrent.thread { Archief.checkin(app, mapOf("mood" to 1), "", null) }
+        val end = System.currentTimeMillis() + 2000
+        while (Archief.wachtend(app) == 0 && System.currentTimeMillis() < end) Thread.sleep(10)
+        val kept = Archief.wachtend(app); stop.countDown(); sending.join(); saving.join()
+        assertEquals(1, kept)
+    }
+    @Test fun sunsetIsRemembered() {
+        prefs.edit().putString("sun", "${at("2026-12-17T08:44")} ${at("2026-12-17T16:31")}").commit()
+        val w = WeerBron.known(app); assertEquals(Part.EVENING, dayPart(at("2026-12-18T17:00"), w?.zonOp, w?.zonOnder))
+    }
     @Test fun oneJobSendsLater() {
         SendLater.schedule(app); SendLater.schedule(app)
         val jobs = app.getSystemService(JobScheduler::class.java).allPendingJobs
@@ -112,7 +150,7 @@ class PhoneTest {
         Prefs(app).cleanUp(); Store.load(app)
         assertTrue(Store.state.value.linked); assertEquals(1, Archief.wachtend(app)); assertTrue(Archief.heeftToken(app))
         assertEquals(setOf("dash.pw", "archief.token", "checkin.queue"), prefs.all.keys)
-        prefs.edit().putString(CRASH, "x").commit(); Prefs(app).cleanUp(); assertEquals("x", prefs.getString(CRASH, null))
+        prefs.edit().putString(CRASH, "x").putString("sun", "1 2").commit(); Prefs(app).cleanUp(); assertEquals("x", prefs.getString(CRASH, null)); assertEquals("1 2", prefs.getString("sun", null))
     }
 }
 

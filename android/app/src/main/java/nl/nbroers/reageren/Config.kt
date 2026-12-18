@@ -13,7 +13,7 @@ class Prefs(context: Context) {
 
     /** 0.9.0 also kept the planner login and the settings of Reply here. Only what this app uses stays. */
     fun cleanUp() {
-        val old = p.all.keys - setOf("dash.pw", "archief.token", "checkin.queue", CRASH)
+        val old = p.all.keys - setOf("dash.pw", "archief.token", "checkin.queue", "sun", CRASH)
         if (old.isNotEmpty()) p.edit().apply { old.forEach { remove(it) } }.apply()
     }
 }

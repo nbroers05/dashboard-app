@@ -69,7 +69,7 @@ class TasksTest {
     }
     @Test fun examBecomesATask() = assertEquals("Exam AQM", newTask(parseWords("exam AQM 4 jan 9:00", today), null).getString("text"))
     @Test fun changesSurviveAsText() {
-        val all = listOf(Change.Add(JSONObject("""{"id":"n"}""")), Change.Tick("a", true, 5), Change.Move("a", today), Change.Remove("b"))
+        val all = listOf(Change.Add(JSONObject("""{"id":"n"}""")), Change.Tick("a", true, 5), Change.Tick("a", true, 5, today), Change.Move("a", today), Change.Remove("b"))
         assertEquals(all.map { it.toJson().toString() }, all.map { Change.from(JSONObject(it.toJson().toString()))!!.toJson().toString() })
         assertNull(Change.from(JSONObject("""{"kind":"later"}""")))
     }
@@ -78,7 +78,16 @@ class TasksTest {
         val list = org.json.JSONArray("""[{"id":"r","text":"Bins","done":false,"due":"2026-12-18","rep":{"f":"week","d":[4]},"hist":["2026-12-11"]}]""")
         val ticked = applyChanges(list, listOf(Change.Tick("r", true, at("2026-12-18T15:00"))))
         assertEquals("2026-12-25", ticked.getJSONObject(0).getString("due"))
-        val back = applyChanges(ticked, listOf(Change.Tick("r", false, at("2026-12-18T15:01")), Change.Tick("r", false, at("2026-12-18T15:01")))).getJSONObject(0)
+        val back = applyChanges(ticked, listOf(Change.Tick("r", false, at("2026-12-18T15:00")), Change.Tick("r", false, at("2026-12-18T15:00")))).getJSONObject(0)
         assertEquals("2026-12-18", back.getString("due")); assertEquals("""["2026-12-11"]""", back.getJSONArray("hist").toString()); assertFalse(back.has("doneAt"))
     }
+
+    private val moved = org.json.JSONArray("""[{"id":"r","text":"Bins","done":false,"due":"2026-12-25","rep":{"f":"week","d":[4]},"hist":["2026-12-18"],"doneAt":77}]""")
+    @Test fun repeatTickedElsewhereStays() = assertEquals(moved.toString(), applyChanges(moved, listOf(Change.Tick("r", true, at("2026-12-18T15:00"), d("2026-12-18")))).toString())
+    @Test fun twoQuickTapsAreOneTick() {
+        val list = org.json.JSONArray("""[{"id":"r","text":"Bins","done":false,"due":"2026-12-18","rep":{"f":"week","d":[4]}}]""")
+        val t = applyChanges(list, listOf(Change.Tick("r", true, at("2026-12-18T15:00"), d("2026-12-18")), Change.Tick("r", true, at("2026-12-18T15:00") + 300, d("2026-12-18")))).getJSONObject(0)
+        assertEquals("2026-12-25", t.getString("due")); assertEquals("""["2026-12-18"]""", t.getJSONArray("hist").toString())
+    }
+    @Test fun undoOnlyItsOwnTick() = assertEquals(moved.toString(), applyChanges(moved, listOf(Change.Tick("r", false, at("2026-12-18T15:00")))).toString())
 }

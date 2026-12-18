@@ -44,10 +44,13 @@ interface Actions {
     fun checkUpdate()
     fun installUpdate()
     fun clearCrash()
-    /** false = it waits for a connection. */
-    suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Boolean
-    @Throws(NeedLogin::class) suspend fun aggregate(group: String): Store.Group?
+    suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Sent
+    suspend fun aggregate(group: String): Store.Group?
+    /** Asks for the calendar if needed. false = not allowed. */
+    suspend fun mayChange(): Boolean
 }
+/** LATER: waits for a connection. LINK: waits until the phone is linked again. */
+enum class Sent { YES, LATER, LINK }
 
 enum class Screen { TODAY, PLANNER, DATA, PAY, SETTINGS }
 
@@ -131,6 +134,7 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
                     }
                 }
                 DockArea {
+                    if (state.message.isNotEmpty() && state.draft.isBlank()) MessageBar(state)
                     if (data.shared != null && (state.screen == Screen.TODAY || state.screen == Screen.PLANNER)) AddTask(data, state, act)
                     val tab = if (state.screen.ordinal < 3) state.screen else state.from
                     Dock(tab.ordinal) { state.go(Screen.entries[it]) }
@@ -139,6 +143,16 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
             state.open?.let { item -> BackHandler { state.open = null }; AppointmentSheet(item, data, state, act, scope) }
             if (state.checkin) { BackHandler { state.checkin = false }; CheckinSheet(state, act, scope) }
         }
+    }
+}
+
+/** What just happened, with Undo. On every screen, also when nothing is linked. */
+@Composable
+private fun MessageBar(state: AppState) {
+    val p = LocalPaint.current
+    Row(Modifier.padding(start = 2.dp, bottom = 4.dp).heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Txt(state.message, Modifier.weight(1f, false), color = p.onDock)
+        state.undo?.let { u -> TextButton("Undo", color = p.onDock, bold = true) { state.say(""); u() } }
     }
 }
 
@@ -166,11 +180,6 @@ private fun AddTask(data: AppData, state: AppState, act: Actions) {
         Column(Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             Txt(task.optString("text").ifBlank { "Give it a name" }, bold = true, color = p.onDock, maxLines = 2)
             Txt(whenWords(task, data.today), color = p.onDock)
-        }
-    } else if (state.message.isNotEmpty()) {
-        Row(Modifier.padding(start = 2.dp, bottom = 4.dp).heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Txt(state.message, Modifier.weight(1f, false), color = p.onDock)
-            state.undo?.let { u -> TextButton("Undo", color = p.onDock, bold = true) { state.say(""); u() } }
         }
     }
     Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {

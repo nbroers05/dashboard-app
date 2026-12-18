@@ -11,13 +11,14 @@ import java.time.LocalDate
  */
 sealed interface Change {
     data class Add(val task: JSONObject) : Change
-    data class Tick(val id: String, val done: Boolean, val at: Long) : Change
+    /** [due]: the day it was ticked for. Without it a repeating task that was already ticked elsewhere would skip a turn. */
+    data class Tick(val id: String, val done: Boolean, val at: Long, val due: LocalDate? = null) : Change
     data class Move(val id: String, val due: LocalDate) : Change
     data class Remove(val id: String) : Change
 
     fun toJson(): JSONObject = when (this) {
         is Add -> JSONObject().put("kind", "add").put("task", task)
-        is Tick -> JSONObject().put("kind", "tick").put("id", id).put("done", done).put("at", at)
+        is Tick -> JSONObject().put("kind", "tick").put("id", id).put("done", done).put("at", at).put("due", due?.toString())
         is Move -> JSONObject().put("kind", "move").put("id", id).put("due", due.toString())
         is Remove -> JSONObject().put("kind", "remove").put("id", id)
     }
@@ -25,7 +26,7 @@ sealed interface Change {
     companion object {
         fun from(o: JSONObject): Change? = when (o.optString("kind")) {
             "add" -> o.optJSONObject("task")?.let { Add(it) }
-            "tick" -> Tick(o.getString("id"), o.getBoolean("done"), o.getLong("at"))
+            "tick" -> Tick(o.getString("id"), o.getBoolean("done"), o.getLong("at"), dueDay(o))
             "move" -> Move(o.getString("id"), LocalDate.parse(o.getString("due")))
             "remove" -> Remove(o.getString("id"))
             else -> null
@@ -49,14 +50,17 @@ fun applyChanges(items: JSONArray, changes: List<Change>): JSONArray {
 
 private fun tick(t: JSONObject, c: Change.Tick) {
     if (!c.done) {
-        // A repeating task goes back to the day it was ticked for
-        val hist = t.optJSONArray("hist")
-        if (t.has("rep") && t.has("doneAt") && hist != null && hist.length() > 0) t.put("due", hist.remove(hist.length() - 1))
+        // A repeating task goes back to the day it was ticked for, but only for its own tick
+        if (t.has("rep") && !t.optBoolean("done")) {
+            if (t.optLong("doneAt") != c.at) return
+            t.optJSONArray("hist")?.let { if (it.length() > 0) t.put("due", it.remove(it.length() - 1)) }
+        }
         t.put("done", false); t.remove("doneAt"); return
     }
     if (t.optLong("doneAt") == c.at) return   // already in there: sent before, but the answer got lost
-    t.put("doneAt", c.at)
     val rep = t.optJSONObject("rep"); val due = dueDay(t)
+    if (rep != null && c.due != null && due != c.due) return   // already ticked for that day, here or on the dashboard
+    t.put("doneAt", c.at)
     if (rep == null || due == null) { t.put("done", true); return }
     // A repeating task moves on to its next day and remembers the day it was done for
     val hist = t.optJSONArray("hist")?.let { a -> (0 until a.length()).map { a.get(it) } } ?: emptyList()

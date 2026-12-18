@@ -32,7 +32,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     var now by mutableLongStateOf(System.currentTimeMillis()); private set
     private var events by mutableStateOf(emptyList<Afspraak>())
     private var calendar by mutableStateOf(Agenda.magLezen(app))
-    private var weather by mutableStateOf(WeerBron.last)
+    private var weather by mutableStateOf(WeerBron.known(app))
     private var checkins by mutableStateOf<Int?>(null)
     private var checkinsOn: LocalDate? = null
     private var crash by mutableStateOf(Prefs(app).get(CRASH))
@@ -61,7 +61,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
         calendar = allowed
         if (list != events) events = list
     }
-    suspend fun loadWeather() { weather = WeerBron.refresh() }
+    suspend fun loadWeather() { weather = WeerBron.refresh(app) }
     suspend fun loadCheckins() {
         val day = LocalDate.now()
         withContext(Dispatchers.IO) { Archief.verstuur(app); Archief.checkinsVandaag(app) }?.let { checkins = it; checkinsOn = day }
@@ -81,7 +81,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override fun askCalendar() { askPermission?.invoke() }
     fun answered() { answer?.complete(Unit); answer = null }
     /** 0.9.0 only asked to read. The first change asks for the rest. */
-    private suspend fun mayChange(): Boolean {
+    override suspend fun mayChange(): Boolean {
         if (!Agenda.mayChange(app)) { val ask = askPermission ?: return false; CompletableDeferred<Unit>().also { answer = it; ask(); it.await() } }
         return Agenda.mayChange(app)
     }
@@ -92,16 +92,19 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override suspend fun delete(e: Afspraak) = mayChange() && finish { withContext(Dispatchers.IO) { Agenda.delete(app, e) }.also { loadCalendar(); Widget.refresh(app) } }
 
     override suspend fun link(passphrase: String): String? = finish {
-        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (it == null) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); loadCheckins() } }
+        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); loadCheckins() } }
     }
-    override fun unlink() { Dash.unlink(app); Store.forget(app); state.data.clear(); checkins = null; Widget.refresh(app) }
+    override fun unlink() {
+        appScope.launch { withContext(Dispatchers.IO) { Dash.unlink(app); Store.forget(app) }; state.data.clear(); checkins = null; Widget.refresh(app) }
+    }
     override fun checkUpdate() { appScope.launch { Updater.check(app, force = true) } }
     override fun installUpdate() { appScope.launch { Updater.install(app) } }
     override fun clearCrash() { Prefs(app).put(CRASH, null); crash = null }
-    override suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Boolean = finish {
+    override suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Sent = finish {
         val sent = withContext(Dispatchers.IO) { Archief.checkin(app, values, note, prompt) }
         checkins = (checkins?.takeIf { checkinsOn == LocalDate.now() } ?: Store.state.value.shared?.checkins(LocalDate.now()) ?: 0) + 1; checkinsOn = LocalDate.now()
-        sent
+        Store.load(app)
+        if (sent) Sent.YES else if (Archief.expired(app)) Sent.LINK else Sent.LATER
     }
     override suspend fun aggregate(group: String) = Store.aggregate(app, group)
 

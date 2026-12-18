@@ -51,6 +51,11 @@ class TodayTest : AppTest() {
         tap("Stress 1"); snap("checkin-filled"); tap("Save check-in")
         assertEquals(listOf("checkin {energy=2, focus=3, mood=4, stress=1}  null"), act.log); assertTrue(sees("Check-in saved."))
     }
+    @Test fun checkinWithoutALink() {
+        act.sent = Sent.LINK; show(); rule.runOnUiThread { state.checkin = true }; rule.waitForIdle()
+        listOf("Mood 4", "Energy 2", "Focus 3", "Stress 1").forEach { tap(it) }; tap("Save check-in")
+        assertTrue(sees("Link your dashboard again in Settings to send it."))
+    }
     @Test fun goodNames() { show(); rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { n ->
         val c = n.config; assertTrue("a button without a name", c.contains(SemanticsProperties.Text) || c.contains(SemanticsProperties.ContentDescription) || c.contains(SemanticsProperties.EditableText)) } }
 }
@@ -75,6 +80,11 @@ class PlannerTest : AppTest() {
     }
     @Test fun deleteHappensAfterSixSeconds() { show(go = Screen.PLANNER); tap("Gym"); rule.mainClock.autoAdvance = false; rule.onNodeWithText("Delete this appointment").performClick(); rule.mainClock.advanceTimeBy(7000); assertEquals(listOf("delete Gym"), act.log) }
     @Test fun deleteHappensWhenYouLeave() { show(go = Screen.PLANNER); tap("Gym"); rule.mainClock.autoAdvance = false; rule.onNodeWithText("Delete this appointment").performClick(); rule.mainClock.advanceTimeBy(500); rule.runOnUiThread { state.finish() }; rule.mainClock.advanceTimeBy(500); assertEquals(listOf("delete Gym"), act.log) }
+    @Test fun deleteWithoutALinkCanBeUndone() {
+        show(d = data.copy(store = Store.State()), go = Screen.PLANNER); tap("Gym"); tap("Delete this appointment")
+        assertTrue(sees("Deleted.")); snap("planner-notlinked"); tapDock("Undo"); assertTrue(sees("Gym")); rule.runOnUiThread { state.finish() }; assertTrue(act.log.isEmpty())
+    }
+    @Test fun deleteNotAllowed() { act.may = false; show(go = Screen.PLANNER); tap("Gym"); tap("Delete this appointment"); assertTrue(sees("That didn't work.")); assertTrue(sees("Gym")); assertTrue(act.log.isEmpty()) }
     @Test fun fixedOnes() { show(go = Screen.PLANNER); tap("Appie"); assertTrue(sees("This comes in by itself")); assertFalse(sees("Delete this")) }
     @Test fun busyDay() {
         val s = JSONObject(Sample.shared().raw.toString()); s.getJSONArray("todo").put(JSONObject("""{"id":"d","text":"Dentist","done":false,"due":"2026-12-18","time":"13:30","dur":30}"""))

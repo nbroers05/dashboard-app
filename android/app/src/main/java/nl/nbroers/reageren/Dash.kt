@@ -49,8 +49,7 @@ object Dash {
                 r == null -> {
                     Prefs(context).put(PW, Vault.seal(pw))
                     // The same passphrase also opens the login bundle with the archive token (Data tab); if that fails, the rest still works
-                    Archief.koppel(context, wachtzin)
-                    null
+                    Archief.koppel(context, wachtzin)?.let { "Your tasks are linked, but your data isn't yet. Try it again in a minute." }
                 }
                 else -> r
             }

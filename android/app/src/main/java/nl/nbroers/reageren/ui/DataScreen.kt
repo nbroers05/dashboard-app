@@ -36,9 +36,8 @@ class DataState {
     val files = mutableStateMapOf<String, Store.Group>()
     /** Asked for, whether or not something came back. */
     val asked = mutableStateMapOf<String, Boolean>()
-    var expired by mutableStateOf(false)
     fun pick(id: String) { metric = id; bar = null }
-    fun clear() { files.clear(); asked.clear(); expired = false }
+    fun clear() { files.clear(); asked.clear() }
 }
 
 private const val CHART = 168
@@ -55,20 +54,20 @@ fun DataScreen(data: AppData, state: AppState, act: Actions) {
         (FAVOURITES + listOfNotNull(s.metric)).filter { it != "ah" }.map { measure(it).source }.plus(s.open.flatMap(::sourcesOf)).distinct()
     }
     LaunchedEffect(need, linked, today) {
-        if (linked) for (source in need) try {
+        if (linked) for (source in need) {
             act.aggregate(source)?.let { s.files[source] = it }
-            s.expired = false; s.asked[source] = true
-        } catch (e: NeedLogin) { s.expired = true; break }
+            s.asked[source] = true
+        }
     }
     val ah = remember(data.events, today) { ahData(data.events, data.now) }
     fun file(m: Measure): JSONObject? = if (m.id == "ah") ah else s.files[m.source]?.data
     val closed = s.files["checkins"]?.data?.let { !checkinsOpen(it) } ?: true
     // The first favourite with data; one whose file is still on its way goes first, so the chart doesn't jump
-    val picked = s.metric ?: FAVOURITES.firstOrNull { id -> measure(id).let { m -> !(m.closed && closed) && file(m).let { f -> if (f == null) linked && !s.expired && s.asked[m.source] != true else series(m, f, Span.WEEK, today).total != null } } } ?: "steps"
+    val picked = s.metric ?: FAVOURITES.firstOrNull { id -> measure(id).let { m -> !(m.closed && closed) && file(m).let { f -> if (f == null) linked && s.asked[m.source] != true else series(m, f, Span.WEEK, today).total != null } } } ?: "steps"
 
     Page("Data", sentence(s, today), if (LocalPaint.current.evening) Art.WATER else Art.SEA, scroll = scroll) {
         if (!linked) Notice("Not linked", "Your data comes from your dashboard. Link this phone once.", "Link") { state.go(Screen.SETTINGS) }
-        else if (s.expired) Notice("Link your dashboard again", "The link doesn't work any more, so nothing new comes in.", "Link") { state.go(Screen.SETTINGS) }
+        else if (data.store.archiveExpired) Notice("Link your dashboard again", "The link doesn't work any more, so nothing new comes in.", "Link") { state.go(Screen.SETTINGS) }
         Chart(data, state, measure(picked), file(measure(picked)), closed)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FAVOURITES.chunked(2).forEach { pair ->
@@ -120,7 +119,7 @@ private fun sentence(s: DataState, today: LocalDate): String {
 
 /** The number and what comes after it. No number = only a text. */
 private fun numberOf(m: Measure, file: JSONObject?, s: DataState, today: LocalDate, closed: Boolean): Pair<String, String> {
-    if (file == null) return "" to if (s.asked[m.source] == true || s.expired) "Not here yet" else "Loading"
+    if (file == null) return "" to if (s.asked[m.source] == true) "Not here yet" else "Loading"
     if (m.closed && closed) return "" to "After $CHECKINS_NEEDED check-ins"
     return shown(m, file, s.span, today) ?: ("" to "No data yet")
 }
@@ -150,7 +149,7 @@ private fun Chart(data: AppData, state: AppState, m: Measure, file: JSONObject?,
         if (x == null || total == null || (m.closed && closed)) {
             TileTitle(m.name)
             val text = when {
-                file == null -> if (!data.store.linked) "Link this phone to see it." else if (s.asked[m.source] == true || s.expired) "This isn't on your phone yet. It comes when you're online." else "Loading"
+                file == null -> if (!data.store.linked) "Link this phone to see it." else if (s.asked[m.source] == true) "This isn't on your phone yet. It comes when you're online." else "Loading"
                 m.closed && closed -> "Your answers stay closed until there are $CHECKINS_NEEDED check-ins, so they can't steer what you fill in. You have ${checkinCount(file)}."
                 m.id == "ah" && !data.calendar -> "Your shifts come from your calendar. Allow it in Settings."
                 else -> "No data yet."

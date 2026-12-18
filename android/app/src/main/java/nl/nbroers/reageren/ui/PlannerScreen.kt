@@ -185,7 +185,11 @@ fun AppointmentSheet(item: PlanItem, data: AppData, state: AppState, act: Action
     fun delete() {
         state.open = null
         if (task != null) { act.change(Change.Remove(task.optString("id"))); state.say("Deleted.") { act.change(Change.Add(task)) } }
-        else state.deleteLater(item.key) { scope.launch { if (!act.delete(e!!)) { state.shown(); state.say(FAILED) } } }
+        // Ask for the calendar now: later, when it is really deleted, the app can already be closed
+        else scope.launch {
+            if (!act.mayChange()) state.say(FAILED)
+            else state.deleteLater(item.key) { scope.launch { if (!act.delete(e!!)) { state.shown(); state.say(FAILED) } } }
+        }
     }
     Sheet(item.name, { state.open = null }) {
         Txt(longDay(day) + if (item.allDay) ", all day" else ", ${Tijd.uur(item.start)} to ${Tijd.uur(item.end)}", size = 18f, bold = true)

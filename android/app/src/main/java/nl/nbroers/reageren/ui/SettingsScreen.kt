@@ -12,7 +12,7 @@ import nl.nbroers.reageren.*
 @Composable
 fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
     Page("Settings", "Dashboard ${data.version}.", if (LocalPaint.current.evening) Art.WATER else Art.SHADE, corner = { PaintButton("Back") { state.back() } }) {
-        if (data.store.linked && !data.store.loginExpired) Linked(data.store.waiting, act) else Link(act)
+        if (data.store.linked && !data.store.loginExpired && !data.store.archiveExpired) Linked(data.store.waiting, act) else Link(act, data.store.linked && !data.store.loginExpired)
         Tile {
             TileTitle("Your calendar")
             Note(if (data.calendar) "Dashboard reads it, and only changes an appointment when you move or delete it yourself." else "Not allowed yet, so there are no shifts or appointments.", Modifier.padding(top = 6.dp))
@@ -38,7 +38,7 @@ fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
 }
 
 @Composable
-private fun Link(act: Actions) = Tile {
+private fun Link(act: Actions, onlyData: Boolean) = Tile {
     val scope = rememberCoroutineScope()
     var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -49,7 +49,7 @@ private fun Link(act: Actions) = Tile {
         scope.launch { error = act.link(pass); if (error == null) pass = ""; busy = false }
     }
     TileTitle("Your dashboard")
-    Note("Type the passphrase of your dashboard. It isn't stored on this phone.", Modifier.padding(top = 6.dp, bottom = 10.dp))
+    Note((if (onlyData) "Your tasks still come in, but your data and check-ins need the passphrase again. " else "") + "Type the passphrase of your dashboard. It isn't stored on this phone.", Modifier.padding(top = 6.dp, bottom = 10.dp))
     PaintField(pass, { pass = it }, "Passphrase", "Passphrase", Modifier.fillMaxWidth(), password = true, onDone = ::link)
     PaintButton(if (busy) "Linking, this takes a few seconds" else "Link", Modifier.padding(top = 12.dp, bottom = 3.dp), true, enabled = !busy && pass.isNotBlank()) { link() }
     error?.let { Txt(it, Modifier.padding(top = 10.dp), bold = true, color = LocalPaint.current.late) }

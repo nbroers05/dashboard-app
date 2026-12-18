@@ -50,7 +50,7 @@ object Widget {
         if (ids.isEmpty()) return
         val now = System.currentTimeMillis()
         val day = now.day()
-        val data = AppData(now, Store.state.value, Agenda.tussen(context, day.ms(), day.plusDays(60).ms()), Agenda.magLezen(context), WeerBron.last)
+        val data = AppData(now, Store.state.value, Agenda.tussen(context, day.ms(), day.plusDays(60).ms()), Agenda.magLezen(context), WeerBron.known(context))
         for (id in ids) manager.updateAppWidget(id, views(context, data, manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 300))
     }
 
@@ -102,7 +102,7 @@ object Widget {
     private fun open(context: Context, where: String): PendingIntent =
         PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, Uri.parse("dashboard://$where"), context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun tickIntent(context: Context, t: TodoRow): Intent = Intent(TICK, Uri.Builder().scheme("dashboard").authority("tick").appendPath(t.id).build(), context, WidgetProvider::class.java).putExtra("canvas", t.canvas)
+    fun tickIntent(context: Context, t: TodoRow): Intent = Intent(TICK, Uri.Builder().scheme("dashboard").authority("tick").appendPath(t.id).build(), context, WidgetProvider::class.java).putExtra("canvas", t.canvas).putExtra("due", t.day?.toString())
     private fun tick(context: Context, t: TodoRow): PendingIntent = PendingIntent.getBroadcast(context, 0, tickIntent(context, t), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** A widget can't use the app's own letters, so the big number is a small picture. */
@@ -123,7 +123,7 @@ class WidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = work(context) { app ->
         Store.load(app)
         Widget.draw(app)
-        WeerBron.refresh()
+        WeerBron.refresh(app)
         Store.refresh(app)
         Widget.draw(app)
     }
@@ -134,9 +134,10 @@ class WidgetProvider : AppWidgetProvider() {
         if (intent.action != Widget.TICK) return super.onReceive(context, intent)
         val id = intent.data?.lastPathSegment ?: return
         val canvas = intent.getBooleanExtra("canvas", false)
+        val due = intent.getStringExtra("due")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
         work(context) { app ->
             Store.load(app)
-            if (canvas) Store.canvasDone(app, id, true) else Store.change(app, Change.Tick(id, true, System.currentTimeMillis()))
+            if (canvas) Store.canvasDone(app, id, true) else Store.change(app, Change.Tick(id, true, System.currentTimeMillis(), due))
             Widget.draw(app)
             Store.refreshTasks(app)
         }
@@ -146,8 +147,13 @@ class WidgetProvider : AppWidgetProvider() {
     private fun work(context: Context, block: suspend (Context) -> Unit) {
         val app = context.applicationContext
         val wait: BroadcastReceiver.PendingResult? = goAsync()
-        appScope.launch(Dispatchers.IO) { try { if (withTimeoutOrNull(9000) { block(app); true } == null) SendLater.schedule(app) } finally { wait?.finish() } }
+        appScope.launch(Dispatchers.IO) { try { if (!within(9000) { block(app) }) SendLater.schedule(app) } finally { wait?.finish() } }
     }
+}
+/** Waits at most [ms]. The work itself goes on: a request that is busy can't be stopped halfway. */
+internal suspend fun within(ms: Long, work: suspend () -> Unit): Boolean {
+    val job = appScope.launch(Dispatchers.IO) { work() }
+    return withTimeoutOrNull(ms) { job.join(); true } ?: false
 }
 
 /** Sends what waits as soon as there's a connection, also when the app is closed or the phone restarted. */
@@ -156,7 +162,9 @@ object SendLater {
     fun schedule(context: Context) {
         val jobs = context.getSystemService(JobScheduler::class.java) ?: return
         if (jobs.getPendingJob(ID) != null) return
-        jobs.schedule(JobInfo.Builder(ID, ComponentName(context, SendJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+        // The app tries at once itself; this is for when that fails or the app is closed
+        jobs.schedule(JobInfo.Builder(ID, ComponentName(context, SendJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true)
+            .setMinimumLatency(15000).build())
     }
 }
 
@@ -168,10 +176,11 @@ class SendJob : JobService() {
             Store.load(app)
             if (Store.state.value.waiting > 0) Store.refreshTasks(app)
             val checkins = Archief.verstuur(app)
+            Store.load(app)
             Widget.draw(app)
             // Not linked any more: nothing left to try. Otherwise again later, with longer and longer pauses.
             val s = Store.state.value
-            jobFinished(params, s.linked && !s.loginExpired && (s.waiting > 0 || !checkins))
+            jobFinished(params, s.linked && !s.loginExpired && (s.waiting > 0 || (!checkins && !s.archiveExpired)))
         }
         return true
     }

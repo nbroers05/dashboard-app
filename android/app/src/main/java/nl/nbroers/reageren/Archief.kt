@@ -31,7 +31,11 @@ object Archief {
     private const val WACHTRIJ = "checkin.queue"
 
     fun heeftToken(context: Context) = Prefs(context).get(TOKEN) != null
-    fun vergeet(context: Context) = Prefs(context).put(TOKEN, null)
+    fun vergeet(context: Context) { Prefs(context).put(TOKEN, null); refused = false }
+    /** GitHub doesn't take the token any more. */
+    @Volatile private var refused = false
+    /** The passphrase is needed again for the measurements and check-ins. */
+    fun expired(context: Context) = refused || !heeftToken(context)
 
     /** vault.json ontsleutelen met de wachtzin en het archief-token bewaren. Geeft een foutmelding of null. */
     fun koppel(context: Context, wachtzin: String): String? = try {
@@ -47,14 +51,14 @@ object Archief {
         val raw = payload.optJSONObject("keys")?.optString("data.token").orEmpty()
         val token = if (raw.startsWith("\"")) JSONArray("[$raw]").getString(0) else raw
         if (token.isBlank()) "The login bundle has no archive token."
-        else { Prefs(context).put(TOKEN, Vault.seal(token)); null }
+        else { Prefs(context).put(TOKEN, Vault.seal(token)); refused = false; null }
     } catch (e: javax.crypto.AEADBadTagException) {
         "That passphrase is wrong."
     } catch (e: Exception) {
         "Linking the archive failed (${e.javaClass.simpleName})."
     }
 
-    private fun token(context: Context): String = Prefs(context).get(TOKEN)?.let { Vault.open(it) } ?: throw NeedLogin()
+    private fun token(context: Context): String = Prefs(context).get(TOKEN)?.let { Vault.open(it) } ?: run { refused = true; throw NeedLogin() }
 
     private fun call(context: Context, method: String, path: String, body: String? = null, raw: Boolean = false): HttpResult {
         val c = URL(API + path).openConnection() as HttpURLConnection
@@ -72,6 +76,7 @@ object Archief {
                 c.outputStream.use { it.write(body.toByteArray()) }
             }
             val code = c.responseCode
+            if (code == 401) refused = true else if (code < 300) refused = false
             val stream = if (code < 400) c.inputStream else c.errorStream
             return HttpResult(code, stream?.bufferedReader()?.use { it.readText() } ?: "")
         } finally {
@@ -106,33 +111,31 @@ object Archief {
         return rij
     }
 
-    /** Nieuwe check-in in de wachtrij zetten en meteen proberen te versturen. Geeft true als hij in het archief staat. */
-    @Synchronized
+    private val queueLock = Any()
+    private fun queue(context: Context): List<JSONObject> = try { JSONArray(Prefs(context).get(WACHTRIJ) ?: "[]").let { a -> (0 until a.length()).map { a.getJSONObject(it) } } } catch (e: Exception) { emptyList() }
+    private fun change(context: Context, edit: (List<JSONObject>) -> List<JSONObject>) = synchronized(queueLock) { Prefs(context).putNow(WACHTRIJ, JSONArray(edit(queue(context))).toString()) }
+
+    /** Keeps the check-in on the phone first, then tries to send it. true = it is in the archive. */
     fun checkin(context: Context, waarden: Map<String, Int>, notitie: String, prompt: Long?): Boolean {
         val rij = row(waarden, notitie, prompt)
-        val prefs = Prefs(context)
-        val rijen = try { JSONArray(prefs.get(WACHTRIJ) ?: "[]") } catch (e: Exception) { JSONArray() }
-        rijen.put(rij)
-        prefs.put(WACHTRIJ, rijen.toString())
-        return verstuur(context).also { if (!it) SendLater.schedule(context) }
+        change(context) { it + rij }
+        SendLater.schedule(context)
+        return verstuur(context)
     }
 
-    fun wachtend(context: Context) = try { JSONArray(Prefs(context).get(WACHTRIJ) ?: "[]").length() } catch (e: Exception) { 0 }
+    fun wachtend(context: Context) = queue(context).size
 
-    /** Wachtrij naar het archief (één commit per maandbestand). true = niks meer in de wachtrij. */
+    /** Sends what waits (one commit per month file). true = nothing waits any more. */
     @Synchronized
     fun verstuur(context: Context): Boolean {
-        val prefs = Prefs(context)
-        val rijen = try { JSONArray(prefs.get(WACHTRIJ) ?: "[]") } catch (e: Exception) { JSONArray() }
-        if (rijen.length() == 0) return true
+        val rijen = queue(context)
+        if (rijen.isEmpty()) return true
         if (!heeftToken(context)) return false
-        val perMaand = (0 until rijen.length()).map { rijen.getJSONObject(it) }.groupBy { it.getString("timestamp_local").take(7) }
-        val over = mutableListOf<JSONObject>()
-        for ((maand, lijst) in perMaand) {
-            if (!voegToe(context, "data/self-report/$maand.csv", lijst)) over += lijst
+        for ((maand, lijst) in rijen.groupBy { it.getString("timestamp_local").take(7) }) {
+            val sent = lijst.map { it.getString("id") }.toSet()
+            if (voegToe(context, "data/self-report/$maand.csv", lijst)) change(context) { all -> all.filter { it.getString("id") !in sent } }
         }
-        prefs.put(WACHTRIJ, JSONArray(over).toString())
-        return over.isEmpty()
+        return queue(context).isEmpty()
     }
 
     private fun esc(v: Any?): String {
@@ -179,7 +182,6 @@ object Archief {
         val kop = tekst.lineSequence().firstOrNull()?.split(",")?.map { it.trim('"') } ?: emptyList()
         val i = kop.indexOf("timestamp_local")
         val uitArchief = if (i < 0) 0 else tekst.lines().drop(1).count { it.split(",").getOrNull(i)?.startsWith(vandaag) == true }
-        val wachtrij = try { JSONArray(Prefs(context).get(WACHTRIJ) ?: "[]") } catch (e: Exception) { JSONArray() }
-        return uitArchief + (0 until wachtrij.length()).count { wachtrij.getJSONObject(it).getString("timestamp_local").startsWith(vandaag) }
+        return uitArchief + queue(context).count { it.getString("timestamp_local").startsWith(vandaag) }
     }
 }

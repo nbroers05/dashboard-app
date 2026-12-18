@@ -37,7 +37,8 @@ class FakeActions(private val guests: Boolean = false) : Actions {
     val log = mutableListOf<String>()
     val changes = mutableListOf<Change>()
     var groups: Map<String, JSONObject> = emptyMap()
-    var expired = false
+    var sent = Sent.YES
+    var may = true
     override fun change(c: Change) { changes += c }
     override fun canvas(id: String, done: Boolean) { log += "canvas $id $done" }
     override fun askCalendar() { log += "calendar" }
@@ -49,6 +50,7 @@ class FakeActions(private val guests: Boolean = false) : Actions {
     override fun checkUpdate() { log += "check" }
     override fun installUpdate() { log += "install" }
     override fun clearCrash() { log += "clear" }
-    override suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Boolean { log += "checkin ${values.toSortedMap()} $note $prompt"; return true }
-    override suspend fun aggregate(group: String): Store.Group? { if (expired) throw NeedLogin(); return groups[group]?.let { Store.Group(it, at("2026-12-18T15:00")) } }
+    override suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Sent { log += "checkin ${values.toSortedMap()} $note $prompt"; return sent }
+    override suspend fun mayChange() = may
+    override suspend fun aggregate(group: String): Store.Group? { return groups[group]?.let { Store.Group(it, at("2026-12-18T15:00")) } }
 }

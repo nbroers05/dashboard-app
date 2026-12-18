@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import nl.nbroers.reageren.Actions
 import nl.nbroers.reageren.AppState
+import nl.nbroers.reageren.Sent
 
 private val SCALES = listOf(Triple("mood", "Mood", "1 low, 5 high"), Triple("energy", "Energy", "1 low, 5 high"), Triple("focus", "Focus", "1 low, 5 high"), Triple("stress", "Stress", "1 calm, 5 a lot"))
 
@@ -27,7 +28,7 @@ fun CheckinSheet(state: AppState, act: Actions, scope: CoroutineScope) {
             state.checkin = false
             val prompt = state.prompt
             state.prompt = null
-            scope.launch { state.say(if (act.saveCheckin(picks, note, prompt)) "Check-in saved." else "Check-in saved. It's sent when you're online again.") }
+            scope.launch { state.say("Check-in saved." + when (act.saveCheckin(picks, note, prompt)) { Sent.YES -> ""; Sent.LATER -> " It's sent when you're online again."; Sent.LINK -> " Link your dashboard again in Settings to send it." }) }
         }
     }
 }

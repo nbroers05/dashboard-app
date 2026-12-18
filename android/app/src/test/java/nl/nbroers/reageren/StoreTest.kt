@@ -61,6 +61,13 @@ class StoreTest {
         assertEquals("the change made in between still waits", 1, s.waiting); assertEquals(listOf("a", "n", "late"), ids(s.items()))
         s.sync(); assertEquals(listOf("a", "n", "late"), ids(JSONArray(web.items)))
     }
+    @Test fun unlinkWhileFetchingLeavesNothing() {
+        val busy = java.util.concurrent.CountDownLatch(1)
+        val s = TaskQueue(dir.root, object : Remote { override fun read(): JSONArray { busy.countDown(); Thread.sleep(400); return web.read() }; override fun write(items: JSONArray) = web.write(items) })
+        val fetch = kotlin.concurrent.thread { s.sync() }
+        busy.await(); s.clear(); fetch.join()
+        assertEquals(0, s.items().length()); assertFalse(dir.root.resolve("tasks.json").exists())
+    }
     @Test fun brokenFileIsNotTheEnd() { dir.root.resolve("tasks.json").writeText("{half"); assertEquals(0, queue().items().length()) }
 
     @Test fun sharedReadsTheDashboard() {

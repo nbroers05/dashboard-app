@@ -54,7 +54,8 @@ class TaskQueue(dir: File, private val remote: Remote) {
         save()
     }
     private fun save() = waitFile.replaceText(JSONArray(changes.map { it.toJson() }).toString())
-    @Synchronized fun clear() { known = JSONArray(); changes = emptyList(); listFile.delete(); waitFile.delete() }
+    /** Waits for a fetch that is still busy, so that can't bring the list back. */
+    fun clear() = synchronized(sending) { synchronized(this) { known = JSONArray(); changes = emptyList(); listFile.delete(); waitFile.delete() } }
 
     /** Fetches the list and sends what waits. false = no connection, everything stays waiting. */
     @Throws(NeedLogin::class)
@@ -71,7 +72,7 @@ class TaskQueue(dir: File, private val remote: Remote) {
 
 /** Everything the screens show, with the last known copy on the phone, so the app also works without a connection. */
 object Store {
-    data class State(val shared: Shared? = null, val waiting: Int = 0, val offline: Boolean = false, val linked: Boolean = false, val loginExpired: Boolean = false)
+    data class State(val shared: Shared? = null, val waiting: Int = 0, val offline: Boolean = false, val linked: Boolean = false, val loginExpired: Boolean = false, /** The measurements and check-ins need the passphrase again. */ val archiveExpired: Boolean = false)
     data class Group(val data: JSONObject, val at: Long)
 
     private val flow = MutableStateFlow(State())
@@ -79,7 +80,7 @@ object Store {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var queue: TaskQueue? = null
     private var raw = JSONObject()
-    private lateinit var dir: File
+    internal lateinit var dir: File; private set
     /** Raised after every change on the phone, for the widget. */
     var onChange: (Context) -> Unit = { Widget.refresh(it) }
 
@@ -103,6 +104,10 @@ object Store {
         File(dir, "canvas.json").replaceText(o.toString())
     }
 
+    private var shown = Shared(JSONObject())
+    private var shownText = ""
+    private val sendLock = Any()
+
     @Synchronized
     private fun publish(context: Context, offline: Boolean = flow.value.offline, expired: Boolean = flow.value.loginExpired) {
         val q = queue(context)
@@ -111,25 +116,29 @@ object Store {
         canvas.keys().forEach { if (canvas.getBoolean(it)) done += it else done -= it }
         val view = JSONObject(raw.toString()).put("todo", q.items()).put("canvasDone", JSONArray(done))
         val linked = Dash.linked(context)
-        flow.value = State(if (linked) Shared(view) else null, q.waiting + canvas.length(), offline, linked, expired)
+        // Nothing new: the same object, so the screens have nothing to draw
+        val text = view.toString()
+        if (text != shownText) { shown = Shared(view); shownText = text }
+        flow.value = State(if (linked) shown else null, q.waiting + canvas.length(), offline, linked, expired, linked && Archief.expired(context))
     }
 
     /** The copy on the phone, straight away. */
     fun load(context: Context) { queue(context); publish(context) }
 
-    fun change(context: Context, c: Change) { queue(context).add(c); publish(context); onChange(context); scope.launch { refreshTasks(context) } }
-    fun canvasDone(context: Context, id: String, done: Boolean) { queue(context); canvasPut(id, done); publish(context); onChange(context); scope.launch { refreshTasks(context) } }
+    fun change(context: Context, c: Change) { queue(context).add(c); SendLater.schedule(context); publish(context); onChange(context); scope.launch { refreshTasks(context) } }
+    fun canvasDone(context: Context, id: String, done: Boolean) { queue(context); canvasPut(id, done); SendLater.schedule(context); publish(context); onChange(context); scope.launch { refreshTasks(context) } }
 
     private fun attempt(context: Context, work: () -> Boolean): Boolean {
-        val q = queue(context)
+        queue(context)
         if (!Dash.linked(context)) { publish(context, offline = false, expired = false); return false }
-        val ok = try { work() } catch (e: NeedLogin) { publish(context, expired = true); return false } catch (e: IOException) { false }
-        publish(context, offline = !ok, expired = false)
-        if (!ok && q.waiting > 0) SendLater.schedule(context)
+        val ok = try { work() } catch (e: NeedLogin) { publish(context, expired = true); return false } catch (e: IOException) { false } catch (e: org.json.JSONException) { false }
+        // Without a connection we don't know whether the link works again
+        publish(context, offline = !ok, expired = !ok && flow.value.loginExpired)
+        if (!ok && flow.value.waiting > 0) SendLater.schedule(context)
         return ok
     }
 
-    private fun send(context: Context): Boolean {
+    private fun send(context: Context): Boolean = synchronized(sendLock) {
         val waiting = canvasWaiting()
         for (id in waiting.keys().asSequence().toList()) {
             val done = waiting.getBoolean(id)
@@ -140,41 +149,42 @@ object Store {
                 if (canvasWaiting().opt(id) == done) canvasPut(id, null)
             }
         }
-        return queue(context).sync()
+        queue(context).sync()
     }
 
     /** Only the tasks (and what waits): every few seconds while the app is on screen. */
-    suspend fun refreshTasks(context: Context): Boolean = withContext(Dispatchers.IO) { attempt(context) { send(context) } }
+    suspend fun refreshTasks(context: Context): Boolean = withContext(Dispatchers.IO) { !flow.value.loginExpired && attempt(context) { send(context) } }
 
     /** Everything. */
     suspend fun refresh(context: Context): Boolean = withContext(Dispatchers.IO) {
         attempt(context) {
             if (!send(context)) return@attempt false
             val fresh = Dash.read(context) ?: return@attempt false
-            synchronized(this@Store) { raw = fresh; File(dir, "shared.json").replaceText(fresh.toString()) }
+            synchronized(this@Store) { if (Dash.linked(context)) { raw = fresh; File(dir, "shared.json").replaceText(fresh.toString()) } }
             true
         }
     }
 
     /** A file of data/aggregates/: the copy on the phone, fetched again when it's older than an hour. null = nothing yet. */
-    @Throws(NeedLogin::class)
     suspend fun aggregate(context: Context, group: String, now: Long = System.currentTimeMillis()): Group? = withContext(Dispatchers.IO) {
         queue(context)
         val file = File(dir, "data-$group.json")
         fun copy() = file.readOrNull()?.let { try { Group(JSONObject(it), file.lastModified()) } catch (e: Exception) { null } }
         if (file.exists() && now - file.lastModified() in 0..3600000L) copy()?.let { return@withContext it }
         try {
-            Archief.lees(context, "data/aggregates/$group.json")?.let { JSONObject(it); file.replaceText(it) }
-        } catch (e: IOException) { } catch (e: org.json.JSONException) { }
+            Archief.lees(context, "data/aggregates/$group.json")?.let { JSONObject(it); synchronized(this@Store) { if (Archief.heeftToken(context)) file.replaceText(it) } }
+        } catch (e: IOException) { } catch (e: org.json.JSONException) { } catch (e: NeedLogin) { }
+        publish(context)   // whether the archive still lets us in
         copy()
     }
 
     /** After unlinking: nothing of the dashboard or the archive stays on the phone. */
-    @Synchronized
     fun forget(context: Context) {
         queue(context).clear()
-        raw = JSONObject()
-        dir.listFiles()?.forEach { it.delete() }
-        publish(context, offline = false, expired = false)
+        synchronized(this) {
+            raw = JSONObject(); shown = Shared(raw); shownText = ""
+            dir.listFiles()?.forEach { it.delete() }
+            publish(context, offline = false, expired = false)
+        }
     }
 }
