@@ -1,6 +1,6 @@
 # Phone use and sleep: design
 
-Status: waits for Noah's approval. Target: phone app 1.1.0, plus small changes in the private archive. The dashboard needs no new code.
+Status: approved and built on 21 December 2026. Target: phone app 1.1.0, plus small changes in the private archive. The dashboard only gets a label that sleep is estimated.
 
 ## Why
 
@@ -59,7 +59,7 @@ App names say something about a person, so they only go to the private archive. 
 
 ## How it works
 
-- **App**: permission `PACKAGE_USAGE_STATS`; `logic/Usage.kt` turns the raw log into days (pure, tested with made-up logs); a daily job and each opening of the app send the days that are missing, up to 7 back. It uses the same waiting list and sending as the check-ins, so it works without a connection and never sends a day twice (key: date, or date and app).
+- **App**: permission `PACKAGE_USAGE_STATS`; `logic/Usage.kt` turns the raw log into days (pure, tested with made-up logs); a job every three hours and each opening of the app send the days that are missing, up to 7 back. It uses the same waiting list and sending as the check-ins, so it works without a connection and never sends a day twice (key: date, or date and app).
 - **Archive**: the two sources in `lib.py` (KEYS) and `aggregate.py`: `phone_min`, `phone_pickups`, `phone_last` in the computer group, `sleep_h` and `sleep_estimated` (1 = estimated) in the body group. The sleep rule with the PC lives here, because only the archive knows both.
 - **Data page in the app**: two new measurements, a clock-time format, "estimated" at Sleep, and the app list.
 

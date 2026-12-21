@@ -18,6 +18,7 @@ fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
             Note(if (data.calendar) "Dashboard reads it, and only changes an appointment when you move or delete it yourself." else "Not allowed yet, so there are no shifts or appointments.", Modifier.padding(top = 6.dp))
             if (!data.calendar) PaintButton("Allow", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.askCalendar() }
         }
+        PhoneUse(data, act)
         Tile {
             TileTitle("Version ${data.version}")
             Note(when (Updater.state) {
@@ -34,6 +35,26 @@ fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
             Note(crash.lineSequence().take(3).joinToString("\n"), Modifier.padding(top = 6.dp, bottom = 12.dp), 14f)
             Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Copy all of it", main = true) { clipboard.setText(AnnotatedString(crash)) }; PaintButton("Clear") { act.clearCrash() } }
         }
+    }
+}
+
+@Composable
+private fun PhoneUse(data: AppData, act: Actions) = Tile {
+    var help by remember { mutableStateOf(false) }
+    val upTo = data.phone.upTo
+    TileTitle("Phone use")
+    if (data.phone.allowed) {
+        Note("It's on. " + when { !data.store.linked -> "It starts when this phone is linked."; upTo == null -> "The first days are on their way."; upTo >= data.today.minusDays(1) -> "Collected up to and including yesterday."; else -> "Collected up to and including ${dayMonth(upTo)}." }, Modifier.padding(top = 6.dp))
+        TextButton("Turn off in Android", Modifier.padding(top = 4.dp)) { act.phoneSwitch() }
+        return@Tile
+    }
+    Note("How long you use your phone and which apps, how often you pick it up, and an estimate of your sleep. It goes to your own data, and never what you do in an app.", Modifier.padding(top = 6.dp))
+    Note("Android shows a list of apps: pick Dashboard and turn it on.", Modifier.padding(top = 6.dp))
+    PaintButton("Turn on", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.phoneSwitch() }
+    TextButton("Android says it's restricted", Modifier.padding(top = 4.dp)) { help = !help }
+    if (help) {
+        Note("Android does that with apps from outside the Play Store. Open the app info, tap the three dots at the top right and choose Allow restricted settings. Then tap Turn on again.", Modifier.padding(top = 2.dp))
+        PaintButton("Open app info", Modifier.padding(top = 12.dp, bottom = 3.dp)) { act.appInfo() }
     }
 }
 

@@ -169,10 +169,11 @@ object SendLater {
 }
 
 class SendJob : JobService() {
-    private var running: kotlinx.coroutines.Job? = null
+    // One service does both jobs: what waits, and phone use
+    private val running = java.util.concurrent.ConcurrentHashMap<Int, kotlinx.coroutines.Job>()
     override fun onStartJob(params: JobParameters): Boolean {
         val app = applicationContext
-        running = appScope.launch(Dispatchers.IO) {
+        running[params.jobId] = appScope.launch(Dispatchers.IO) {
             Store.load(app)
             Phone.collect(app)
             if (Store.state.value.waiting > 0) Store.refreshTasks(app)
@@ -185,5 +186,5 @@ class SendJob : JobService() {
         }
         return true
     }
-    override fun onStopJob(params: JobParameters): Boolean { running?.cancel(); return true }
+    override fun onStopJob(params: JobParameters): Boolean { running.remove(params.jobId)?.cancel(); return true }
 }

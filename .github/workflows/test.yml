@@ -3,7 +3,7 @@ name: Test the phone app
 
 on:
   push:
-    branches: [new-app]
+    branches-ignore: [main]
     paths: ['android/**', '.github/workflows/test.yml']
 
 permissions:

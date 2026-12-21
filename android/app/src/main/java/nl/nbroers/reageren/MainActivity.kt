@@ -36,6 +36,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     private var checkins by mutableStateOf<Int?>(null)
     private var checkinsOn: LocalDate? = null
     private var crash by mutableStateOf(Prefs(app).get(CRASH))
+    private var phone by mutableStateOf(Phone.state(app))
     private val version = Updater.installed(app)
     val state = AppState(now.day())
     /** Asks Android for the calendar; the activity fills it in. */
@@ -47,7 +48,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     fun data(store: Store.State) = AppData(
         now, store, events, calendar, weather,
         (checkins.takeIf { checkinsOn == now.day() } ?: 0).coerceAtLeast(store.shared?.checkins(now.day()) ?: 0).takeIf { store.linked },
-        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash,
+        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash, phone,
     )
 
     fun tick() { now = System.currentTimeMillis() }
@@ -67,6 +68,14 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
         withContext(Dispatchers.IO) { Archief.verstuur(app); Archief.checkinsVandaag(app) }?.let { checkins = it; checkinsOn = day }
     }
 
+    suspend fun loadPhone() {
+        phone = Phone.state(app)
+        if (!phone.allowed || !Dash.linked(app)) return
+        Phone.schedule(app)
+        withContext(Dispatchers.IO) { Phone.collect(app) }
+        phone = Phone.state(app)
+    }
+
     /** From a notification, the widget or the icon. */
     fun open(link: Link) {
         when (link) {
@@ -79,6 +88,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override fun change(c: Change) = Store.change(app, c)
     override fun canvas(id: String, done: Boolean) = Store.canvasDone(app, id, done)
     override fun askCalendar() { askPermission?.invoke() }
+    override fun phoneSwitch() = Phone.openSwitch(app)
+    override fun appInfo() = Phone.openAppInfo(app)
     fun answered() { answer?.complete(Unit); answer = null }
     /** 0.9.0 only asked to read. The first change asks for the rest. */
     override suspend fun mayChange(): Boolean {
@@ -92,10 +103,10 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override suspend fun delete(e: Afspraak) = mayChange() && finish { withContext(Dispatchers.IO) { Agenda.delete(app, e) }.also { loadCalendar(); Widget.refresh(app) } }
 
     override suspend fun link(passphrase: String): String? = finish {
-        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); loadCheckins() } }
+        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); loadCheckins(); loadPhone() } }
     }
     override fun unlink() {
-        appScope.launch { withContext(Dispatchers.IO) { Dash.unlink(app); Store.forget(app) }; state.data.clear(); checkins = null; Widget.refresh(app) }
+        appScope.launch { withContext(Dispatchers.IO) { Phone.forget(app); Dash.unlink(app); Store.forget(app) }; phone = Phone.state(app); state.data.clear(); checkins = null; Widget.refresh(app) }
     }
     override fun checkUpdate() { appScope.launch { Updater.check(app, force = true) } }
     override fun installUpdate() { appScope.launch { Updater.install(app) } }
@@ -158,6 +169,7 @@ class MainActivity : ComponentActivity() {
         launch { every(120_000) { Store.refresh(app) } }
         launch { delay(3000); every(3000) { Store.refreshTasks(app) } }
         launch { every(300_000) { if (Store.state.value.linked) model.loadCheckins() } }
+        launch { every(600_000) { model.loadPhone() } }
         launch { Updater.check(app) }
         try { awaitCancellation() } finally { contentResolver.unregisterContentObserver(watcher) }
     }

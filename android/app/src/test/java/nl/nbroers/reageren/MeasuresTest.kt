@@ -62,13 +62,33 @@ class MeasuresTest {
         assertEquals(listOf("mood", "energy", "focus", "stress"), MEASURES.filter { it.closed }.map { it.id })
     }
     @Test fun everyMeasureHasItsPlace() {
-        assertEquals(63, MEASURES.size); assertEquals(63, MEASURES.map { it.id }.toSet().size); assertEquals(63, MEASURES.map { it.source to it.key }.toSet().size)
+        assertEquals(65, MEASURES.size); assertEquals(65, MEASURES.map { it.id }.toSet().size); assertEquals(65, MEASURES.map { it.source to it.key }.toSet().size)
         assertEquals(GROUPS.map { it.first }.toSet(), MEASURES.map { it.group }.toSet()); FAVOURITES.forEach { measure(it) }
     }
     @Test fun hoursAndNumbers() {
         assertEquals("7 h 12", say(measure("sleep"), 7.2)); assertEquals("38 h", say(measure("music"), 38.4)); assertEquals("-0.4", say(measure("tmin"), -0.4)); assertEquals("0.0", say(measure("tmin"), -0.04))
         assertEquals("1" to "time", shown(measure("boots"), daily("boots", 2 to 1.0), Span.WEEK, today)); assertEquals("1 h 30" to "a day", shown(measure("pc"), daily("pc_active_min", 1 to 90.0), Span.WEEK, today))
         assertEquals(8.0, topOf(measure("sleep"), 7.9), 0.0); assertEquals(12000.0, topOf(measure("steps"), 11800.0), 0.0); assertEquals("12k", tickText(measure("steps"), 12000.0)); assertEquals("0.5 h", tickText(measure("pc"), 0.5)); assertEquals("€400", tickText(measure("out"), 400.0))
+    }
+    @Test fun clockTimes() {
+        val m = measure("phoneLast"); fun data(vararg v: Pair<Int, Double>) = daily("phone_last", *v)
+        assertEquals("23:30", say(m, 23.5)); assertEquals("after midnight", "00:20", say(m, 24 + 1 / 3.0)); assertEquals("05:00", say(m, 29.0)); assertEquals("24:00 is 00:00", "00:00", say(m, 23.999))
+        assertEquals("23:00", tickText(m, 23.0)); assertEquals("04:00", tickText(m, 28.0))
+        assertEquals("the average of 23:00 and 01:00 is midnight", "00:00" to "on average", shown(m, data(1 to 23.0, 2 to 25.0), Span.WEEK, today))
+        assertEquals("30 min later than the 7 days before.", series(m, data(*all(1, 7, 24.0), *all(8, 14, 23.5)), Span.WEEK, today).note)
+        assertEquals("1 h 30 earlier than the 7 days before.", series(m, data(*all(1, 7, 22.0), *all(8, 14, 23.5)), Span.WEEK, today).note)
+        assertEquals("Latest in December, with 00:30.", series(m, data(1 to 24.5, 40 to 23.0), Span.YEAR, today).note)
+    }
+    @Test fun estimatedSleepSaysSo() {
+        val m = measure("sleep"); val data = daily("sleep_h", 1 to 7.0, 40 to 8.0)
+        assertEquals("7 h 00" to "a night", shown(m, data, Span.WEEK, today)); assertFalse(estimated(m, data, Span.WEEK, today))
+        data.getJSONObject("daily").put("sleep_estimated", JSONObject().put("2026-12-17", 1))
+        assertEquals("7 h 00" to "a night, estimated", shown(m, data, Span.WEEK, today)); assertTrue(estimated(m, data, Span.YEAR, today)); assertFalse(estimated(measure("steps"), data, Span.WEEK, today))
+        data.getJSONObject("daily").put("sleep_estimated", JSONObject().put("2026-11-08", 1)); assertFalse("not in this week", estimated(m, data, Span.WEEK, today))
+    }
+    @Test fun phoneApps() {
+        val file = JSONObject("""{"monthly":{"2026-12":{"apps":[["Firefox",9]],"phone_apps":[["WhatsApp",90],["YouTube",200]]}}}""")
+        assertEquals(listOf("Most used apps on your phone in 2026" to "YouTube, WhatsApp", "Most used apps on your PC in 2026" to "Firefox"), topLists("computer", 2026) { file })
     }
     @Test fun ownShifts() {
         val data = ahData(Sample.events, at("2026-12-18T18:00"))

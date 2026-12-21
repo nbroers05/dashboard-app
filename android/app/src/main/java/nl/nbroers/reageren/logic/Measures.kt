@@ -14,7 +14,8 @@ import kotlin.math.roundToLong
 
 // Everything that can be measured: its name, where it is stored (data/aggregates/<source>.json) and how to say it.
 
-enum class Fmt { HOURS, WHOLE, ONE, PERCENT, EURO }
+/** CLOCK: hours since midnight; after midnight it goes on, so 24.5 is 00:30. */
+enum class Fmt { HOURS, WHOLE, ONE, PERCENT, EURO, CLOCK }
 enum class Span(val days: Int) { WEEK(7), MONTH(30), YEAR(0) }
 
 /**
@@ -56,6 +57,8 @@ val MEASURES: List<Measure> = buildList {
     tot("work", "work", "deadlines", "Deadlines", "deadlines", "times", live = true)
     tot("work", "work", "exams", "Exams", "exams", "times", live = true)
     avg("computer", "computer", "phone", "Phone", "phone_min", "a day", Fmt.HOURS)
+    avg("computer", "computer", "pickups", "Pickups", "phone_pickups", "a day", Fmt.WHOLE)
+    avg("computer", "computer", "phoneLast", "Last use of the day", "phone_last", "on average", Fmt.CLOCK, Triple(18, 23, 28))
     avg("computer", "computer", "pc", "PC", "pc_active_min", "a day", Fmt.HOURS)
     avg("computer", "computer", "pcOn", "PC switched on", "pc_on_min", "a day", Fmt.HOURS)
     tot("computer", "computer", "gaming", "Gaming on Steam", "steam_min", "played", Fmt.HOURS, live = true)
@@ -162,7 +165,7 @@ private fun moneyOf(m: Measure, data: JSONObject, month: LocalDate): Double? {
 private fun yearNote(m: Measure, months: List<LocalDate>, values: List<Double?>, extra: String): String {
     val high = values.filterNotNull().maxOrNull() ?: return ""
     if (high <= 0 && m.range == null) return "None in this period."
-    return "Highest in ${monthName(months[values.indexOf(high)])}, with ${say(m, high)}.$extra"
+    return "${if (m.format == Fmt.CLOCK) "Latest" else "Highest"} in ${monthName(months[values.indexOf(high)])}, with ${say(m, high)}.$extra"
 }
 
 private fun compareNote(m: Measure, now: List<Double?>, before: List<Double?>): String {
@@ -173,9 +176,9 @@ private fun compareNote(m: Measure, now: List<Double?>, before: List<Double?>): 
     val enough = { v: List<Double?> -> v.count { it != null } >= if (m.sum) v.size else (v.size + 1) / 2 }
     if (!enough(now) || !enough(before)) return ""
     val diff = m.total(now)!! - m.total(before)!!
-    val size = abs(diff).let { if (m.format == Fmt.HOURS && it < 1) "${(it * 60).roundToInt()} min" else if (m.format == Fmt.PERCENT) "${it.roundToInt()} ${if (it.roundToInt() == 1) "point" else "points"}" else say(m, it) }
+    val size = abs(diff).let { if (m.format in setOf(Fmt.HOURS, Fmt.CLOCK) && (it * 60).roundToInt() < 60) "${(it * 60).roundToInt()} min" else if (m.format == Fmt.CLOCK) (it * 60).roundToInt().let { t -> "${t / 60} h %02d".format(t % 60) } else if (m.format == Fmt.PERCENT) "${it.roundToInt()} ${if (it.roundToInt() == 1) "point" else "points"}" else say(m, it) }
     if (size in setOf("0", "0.0", "0 min", "0 points")) return "The same as the ${now.size} days before."
-    return "$size ${if (diff > 0) "more" else "less"} than the ${now.size} days before."
+    return "$size ${if (m.format == Fmt.CLOCK) (if (diff > 0) "later" else "earlier") else if (diff > 0) "more" else "less"} than the ${now.size} days before."
 }
 
 private val MONTH_NAME = DateTimeFormatter.ofPattern("MMMM", Locale.UK)
@@ -187,6 +190,7 @@ fun say(m: Measure, v: Double): String = when (m.format) {
     Fmt.ONE -> "%.1f".format(Locale.UK, v).let { if (it == "-0.0") "0.0" else it }
     Fmt.EURO -> euro(v, false)
     Fmt.PERCENT -> "${v.roundToInt()}%"
+    Fmt.CLOCK -> (v * 60).roundToInt().let { "%02d:%02d".format(it / 60 % 24, it % 60) }
     Fmt.WHOLE -> "%,d".format(Locale.UK, v.roundToLong())
 }
 
@@ -197,7 +201,13 @@ fun shown(m: Measure, data: JSONObject, span: Span, today: LocalDate): Pair<Stri
         val i = s.values.indexOfLast { it != null }
         return if (i < 0) null else say(m, s.values[i]!!) to "in ${monthName(s.labels[i])}"
     }
-    return s.total?.let { say(m, it).let { n -> n to unitFor(m, n) } }
+    return s.total?.let { say(m, it).let { n -> n to unitFor(m, n) + if (estimated(m, data, span, today)) ", estimated" else "" } }
+}
+/** Some of the nights in this period were not measured but worked out from phone and PC use. */
+fun estimated(m: Measure, data: JSONObject, span: Span, today: LocalDate): Boolean {
+    val nights = data.takeIf { m.id == "sleep" }?.optJSONObject("daily")?.optJSONObject("sleep_estimated") ?: return false
+    val from = series(m, data, span, today).labels.first().toString()
+    return nights.keys().asSequence().any { it >= from && it < today.toString() }
 }
 fun unitFor(m: Measure, number: String): String = if (number == "1") m.unit.removeSuffix("s") else m.unit
 
@@ -210,7 +220,7 @@ fun topOf(m: Measure, highest: Double): Double {
 }
 fun tickText(m: Measure, v: Double): String {
     fun short(x: Double) = if (x % 1.0 == 0.0) "%.0f".format(Locale.UK, x) else "%.1f".format(Locale.UK, x)
-    return when (m.format) { Fmt.HOURS -> "${short(v)} h"; Fmt.PERCENT -> "${short(v)}%"; else -> (if (m.format == Fmt.EURO) "€" else "") + if (v >= 1000) "${short(v / 1000)}k" else short(v) }
+    return when (m.format) { Fmt.HOURS -> "${short(v)} h"; Fmt.PERCENT -> "${short(v)}%"; Fmt.CLOCK -> say(m, v); else -> (if (m.format == Fmt.EURO) "€" else "") + if (v >= 1000) "${short(v / 1000)}k" else short(v) }
 }
 
 /** The top lists under a group: title and names. [data] gives a file that is already here, or null. */
@@ -224,7 +234,7 @@ fun topLists(group: String, year: Int, data: (String) -> JSONObject?): List<Pair
         return sum.entries.filter { it.key.isNotBlank() }.sortedWith(compareBy({ -it.value }, { it.key })).take(3).joinToString(", ") { it.key }
     }
     return when (group) {
-        "computer" -> listOf("Most used apps in $year" to top("computer", "apps"), "Most visited sites in $year" to top("computer", "ff_sites"), "Most notifications in $year" to top("computer", "notif_apps"))
+        "computer" -> listOf("Most used apps on your phone in $year" to top("computer", "phone_apps"), "Most used apps on your PC in $year" to top("computer", "apps"), "Most visited sites in $year" to top("computer", "ff_sites"), "Most notifications in $year" to top("computer", "notif_apps"))
         "music" -> listOf("Most played artists in $year" to top("spotify", "artists"), "Most played songs in $year" to top("spotify", "tracks"))
         "youtube" -> listOf("Most watched channels in $year" to top("youtube", "channels"))
         "films" -> listOf("Your best films from $year" to bestFilms(data("films"), year), "Most watched series in $year" to top("series", "series"))

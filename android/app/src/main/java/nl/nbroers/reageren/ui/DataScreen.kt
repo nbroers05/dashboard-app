@@ -41,6 +41,8 @@ class DataState {
 }
 
 private const val CHART = 168
+/** What comes from phone use (Settings). */
+private val PHONE = setOf("phone", "pickups", "phoneLast", "sleep")
 
 @Composable
 fun DataScreen(data: AppData, state: AppState, act: Actions) {
@@ -114,7 +116,7 @@ fun DataScreen(data: AppData, state: AppState, act: Actions) {
 private fun sentence(s: DataState, today: LocalDate): String {
     val body = s.files["body"]?.data
     fun week(id: String) = measure(id).let { m -> body?.let { series(m, it, Span.WEEK, today) }?.takeIf { it.total != null && it.upTo == null }?.let { say(m, it.total!!) } }
-    return week("sleep")?.let { "You slept $it a night this past week." } ?: week("steps")?.let { "You walked $it steps a day this past week." } ?: "Everything you measure, in one place."
+    return week("sleep")?.let { "You slept ${if (estimated(measure("sleep"), body!!, Span.WEEK, today)) "about " else ""}$it a night this past week." } ?: week("steps")?.let { "You walked $it steps a day this past week." } ?: "Everything you measure, in one place."
 }
 
 /** The number and what comes after it. No number = only a text. */
@@ -152,20 +154,24 @@ private fun Chart(data: AppData, state: AppState, m: Measure, file: JSONObject?,
                 file == null -> if (!data.store.linked) "Link this phone to see it." else if (s.asked[m.source] == true) "This isn't on your phone yet. It comes when you're online." else "Loading"
                 m.closed && closed -> "Your answers stay closed until there are $CHECKINS_NEEDED check-ins, so they can't steer what you fill in. You have ${checkinCount(file)}."
                 m.id == "ah" && !data.calendar -> "Your shifts come from your calendar. Allow it in Settings."
+                m.id in PHONE && !data.phone.allowed -> "Turn on phone use in Settings and it fills up by itself."
+                m.id in PHONE && file.optJSONObject("daily")?.optJSONObject(m.key)?.length() in listOf(null, 0) -> "It's on. The first days show up here within a few hours."
                 else -> "No data yet."
             }
             Note(text, Modifier.padding(top = 6.dp, bottom = 4.dp))
             if (m.id == "ah") AhPay(data, state)
+            if (file != null && m.id in PHONE && !data.phone.allowed) PaintButton("Open Settings", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { state.go(Screen.SETTINGS) }
             return@Tile
         }
         val bar = s.bar?.takeIf { it in x.values.indices }
         fun label(i: Int) = if (span == Span.YEAR) monthName(x.labels[i]) + if (x.labels[i].month == today.month) ", so far" else "" else longDay(x.labels[i])
+        val guess = estimated(m, file!!, span, today)
         val number = if (bar == null) say(m, total) else x.values[bar]?.let { say(m, it) }
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             TileTitle(if (bar == null) m.name else "${m.name}, ${label(bar)}", Modifier.padding(bottom = 6.dp))
-            BigNumber(number ?: "No data", when { number == null -> ""; m.monthly -> if (bar == null) "this year" else ""; bar == null -> unitFor(m, number); span != Span.YEAR -> ""; m.sum -> "that month"; else -> m.unit }, unitSize = 16f)
+            BigNumber(number ?: "No data", when { number == null -> ""; m.monthly -> if (bar == null) "this year" else ""; bar == null -> unitFor(m, number) + if (guess) ", estimated" else ""; span != Span.YEAR -> ""; m.sum -> "that month"; else -> m.unit }, unitSize = 16f)
             val old = x.upTo?.let { "Nothing newer than ${dayMonth(it)}${if (it.year != today.year) " ${it.year}" else ""}." }
-            Note(if (bar != null) "Tap it again for the whole period." else listOfNotNull(x.note.ifEmpty { null }, old).joinToString(" "), Modifier.padding(top = 8.dp, bottom = 18.dp))
+            Note(if (bar != null) "Tap it again for the whole period." else listOfNotNull(x.note.ifEmpty { null }, if (guess) "Estimated from the time that you left your phone and PC alone." else null, old).joinToString(" "), Modifier.padding(top = 8.dp, bottom = 18.dp))
         }
         Plot(m, x, span, bar, ::label) { s.bar = if (s.bar == it) null else it }
         if (m.id == "ah") AhPay(data, state)
@@ -181,7 +187,7 @@ private fun Plot(m: Measure, x: Series, span: Span, bar: Int?, label: (Int) -> S
     val top = topOf(m, x.values.filterNotNull().maxOrNull() ?: 0.0)
     val gap = if (span == Span.MONTH) 2.dp else 8.dp
     val scale = LocalDensity.current.fontScale
-    val side = (38 * scale).dp
+    val side = ((if (m.format == Fmt.CLOCK) 48 else 38) * scale).dp
     Box(Modifier.fillMaxWidth().height(CHART.dp)) {
         listOf(if (r != null) r.third.toDouble() else top, if (r != null) r.second.toDouble() else top / 2, if (r != null) r.first.toDouble() else 0.0).forEachIndexed { i, v ->
             val y = (CHART / 2 * i).dp

@@ -44,6 +44,7 @@ Tests use a made-up wage. Nothing personal goes into this public repo.
 
 | Version | What |
 |---|---|
+| 1.1.0 | **Phone use**: after one switch in Settings the app collects screen time, time per app, pickups and the last use of the day from Android's own log (`Phone.kt`, `logic/Usage.kt`) and sends whole days to the private archive. Data shows them, with an estimate of sleep. Only totals go to the dashboard, never what happens in an app. |
 | 1.0.0 | **A new app**: Today, Planner, Data and AH pay in the Painted style, a widget and a new icon. Works without a connection and sends later. Moves and deletes your own appointments. AH pay follows the real pay periods (4 or 5 weeks). Gone: Reply, Media, the mini player, habits and Memory Lane. |
 | 0.9.0 | Live to-do: the list (and the count on Today) refreshes every 3 seconds while the app is open, and a change on the phone pings the dashboard so it shows there within a second or two (dashboard 1.10.0). |
 | 0.8.0 | English screen text. Reads `_phone.status` and `_phone.wage` (English wage fields; the old Dutch keys as fallback). Auto-update: checks GitHub for a newer `telefoon-v…` release on start and from Settings, downloads it and opens Android's installer. |

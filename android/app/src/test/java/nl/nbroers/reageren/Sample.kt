@@ -46,6 +46,8 @@ class FakeActions(private val guests: Boolean = false) : Actions {
     override suspend fun move(e: Afspraak, to: LocalDate): Boolean { log += "move ${e.titel} from ${Tijd.uur(e.start)} to $to"; return true }
     override suspend fun delete(e: Afspraak): Boolean { log += "delete ${e.titel}"; return true }
     override suspend fun link(passphrase: String): String? { log += "link"; return if (passphrase == "right") null else "That passphrase is wrong." }
+    override fun phoneSwitch() { log += "phone" }
+    override fun appInfo() { log += "info" }
     override fun unlink() { log += "unlink" }
     override fun checkUpdate() { log += "check" }
     override fun installUpdate() { log += "install" }

@@ -23,6 +23,7 @@ import java.time.LocalDate
 data class AppData(
     val now: Long, val store: Store.State = Store.State(), val events: List<Afspraak> = emptyList(), val calendar: Boolean = true,
     val weather: Weer? = null, val checkins: Int? = null, val update: String? = null, val version: String = "", val crash: String? = null,
+    val phone: Phone.State = Phone.State(),
 ) {
     val today: LocalDate get() = now.day()
     val shared: Shared? get() = store.shared
@@ -35,6 +36,9 @@ interface Actions {
     fun change(c: Change)
     fun canvas(id: String, done: Boolean)
     fun askCalendar()
+    /** Android's own pages: the switch for phone use, and everything about this app. */
+    fun phoneSwitch()
+    fun appInfo()
     suspend fun hasGuests(e: Afspraak): Boolean
     suspend fun move(e: Afspraak, to: LocalDate): Boolean
     suspend fun delete(e: Afspraak): Boolean

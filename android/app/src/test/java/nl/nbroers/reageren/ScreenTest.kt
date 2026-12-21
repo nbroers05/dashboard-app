@@ -100,6 +100,9 @@ class GuestTest : AppTest() {
 }
 
 class SettingsTest : AppTest() {
+    @Test fun phoneUseOff() { show("settings-phone-off", Sample.data().copy(phone = Phone.State(false)), Screen.SETTINGS); assertTrue(sees("never what you do in an app")); tap("Turn on"); assertEquals(listOf("phone"), act.log); tap("Android says it's restricted"); assertTrue(sees("Allow restricted settings")); tap("Open app info"); assertEquals(listOf("phone", "info"), act.log); snap("settings-phone-help") }
+    @Test fun phoneUseOn() { show("settings-phone-on", Sample.data().copy(phone = Phone.State(true, d("2026-12-17"))), Screen.SETTINGS); assertTrue(sees("It's on. Collected up to and including yesterday.")); assertFalse(sees("Turn on")); tap("Turn off in Android"); assertEquals(listOf("phone"), act.log) }
+    @Test fun phoneUseOnFirstDay() { show(null, Sample.data().copy(phone = Phone.State(true)), Screen.SETTINGS); assertTrue(sees("It's on. The first days are on their way.")) }
     @Test fun linking() {
         show("settings-link", AppData(at("2026-12-18T15:10"), version = "1.0.0"), Screen.SETTINGS)
         rule.onNodeWithContentDescription("Passphrase").performTextInput("wrong"); tap("Link"); assertTrue(sees("That passphrase is wrong.")); assertFalse("never readable", sees("wrong one"))

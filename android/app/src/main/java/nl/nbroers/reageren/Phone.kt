@@ -65,7 +65,8 @@ object Phone {
 
     /** null = Android doesn't give it now, for example when the phone is locked after a restart. */
     private fun log(context: Context, from: Long, to: Long): List<LogLine>? {
-        val events = context.getSystemService(UsageStatsManager::class.java)?.queryEvents(from, to) ?: return null
+        // Some phones throw instead of giving nothing; that may never stop the app
+        val events = try { context.getSystemService(UsageStatsManager::class.java)?.queryEvents(from, to) } catch (e: RuntimeException) { null } ?: return null
         val out = mutableListOf<LogLine>()
         while (events.hasNextEvent()) {
             val e = UsageEvents.Event()

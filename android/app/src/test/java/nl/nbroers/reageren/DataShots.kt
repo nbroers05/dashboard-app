@@ -41,6 +41,16 @@ abstract class DataBase : AppTest() {
 class DataTest : DataBase() {
     @Test fun week() { open("data-week"); assertTrue(sees("You slept")); assertTrue(sees("7 days before")) }
     @Test fun monthInTheEvening() { state.data.span = Span.MONTH; state.data.metric = "steps"; open("data-month", Sample.data("2026-12-18T22:10", true)) }
+    @Test fun lastUse() { state.data.metric = "phoneLast"; state.data.open = setOf("computer"); open("data-phonelast"); assertTrue(sees("Pickups")) }
+    @Test fun estimatedSleep() {
+        act.groups.getValue("body").getJSONObject("daily").put("sleep_estimated", JSONObject().put("2026-12-16", 1)); open("data-estimated")
+        assertTrue(sees("a night, estimated")); assertTrue(sees("You slept about")); assertTrue(sees("the time that you left your phone and PC alone"))
+    }
+    @Test fun phoneUseIsOff() {
+        act.groups = madeUpFiles(130, setOf("sleep", "phone", "pickups", "phoneLast")); state.data.metric = "phone"; open("data-phoneoff", data.copy(phone = Phone.State(false)))
+        assertTrue(sees("Turn on phone use in Settings")); tap("Open Settings"); assertEquals(Screen.SETTINGS, state.screen)
+    }
+    @Test fun phoneUseJustStarted() { act.groups = madeUpFiles(130, setOf("phone")); state.data.metric = "phone"; open(d = data.copy(phone = Phone.State(true))); assertTrue(sees("within a few hours")) }
     @Test fun dots() { state.data.metric = "mood"; open("data-mood") }
     @Test fun year() { state.data.metric = "steps"; open(); tap("2026"); snap("data-year"); assertTrue(sees("Highest in")) }
     @Test fun tapABar() {
@@ -52,7 +62,7 @@ class DataTest : DataBase() {
     @Test fun money() { open(); tap("Money"); tap("Money out"); assertTrue(sees("this year")); assertTrue(sees("Nothing newer than 31 October.")); rule.onNodeWithText("7 days").assertIsNotEnabled(); snap("data-money") }
     @Test fun ahHours() { open(); tap("AH hours"); snap("data-ah"); assertTrue(sees("Pay period to 3 Jan")); tap("Your pay: € 1,506 gross"); assertEquals(Screen.PAY, state.screen); tap("Back"); assertEquals(Screen.DATA, state.screen) }
     @Test fun closedBelow120() { act.groups = madeUpFiles(119); open(); assertTrue(sees("After 120 check-ins")); tap("Mood"); assertTrue(sees("You have 119.")); assertFalse(sees("Show all the numbers")); snap("data-closed"); tap("Check-ins"); assertTrue(sees("Check-ins filled in")) }
-    @Test fun skipsWhatHasNoData() { act.groups = madeUpFiles(130, setOf("sleep", "phone")); open("data-nosleep"); assertTrue(sees("You walked")); assertTrue(sees("No data yet")); tap("Sleep"); assertTrue(sees("No data yet.")) }
+    @Test fun skipsWhatHasNoData() { act.groups = madeUpFiles(130, setOf("sleep", "phone")); open("data-nosleep"); assertTrue(sees("You walked")); assertTrue(sees("No data yet")); tap("Sleep"); assertTrue(sees("Turn on phone use in Settings")) }
     @Test fun expired() { open("data-expired", data.copy(store = data.store.copy(archiveExpired = true))); assertTrue("what is here stays", sees("You slept")); assertTrue(sees("Link your dashboard again")); tap("Link"); assertEquals(Screen.SETTINGS, state.screen); assertTrue("a place to type it", sees("Type the passphrase")) }
     @Test fun notHereYet() { act.groups = emptyMap(); state.data.metric = "steps"; open("data-offline"); assertTrue(sees("It comes when you're online.")) }
     @Test fun notLinked() { open(d = AppData(at("2026-12-18T15:10"))); assertTrue(sees("Not linked")) }
