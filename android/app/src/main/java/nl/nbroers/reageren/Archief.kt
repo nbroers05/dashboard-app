@@ -21,7 +21,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * The private data archive: reads the measurements (data/aggregates/) and adds check-ins (data/self-report/<yyyy-mm>.csv,
- * the same columns as widgets/checkin.js). The token comes out of the dashboard's vault.json, which the passphrase opens
+ * the same columns as widgets/checkin.js) and phone use (data/phone-days/ and data/phone-use/). The token comes out of the dashboard's vault.json, which the passphrase opens
  * once when linking. After that it is only kept locked with a key of this phone.
  */
 object Archief {
@@ -96,9 +96,16 @@ object Archief {
 
     // ---------- Check-in ----------
     private val COLS = listOf("timestamp_utc", "timestamp_local", "source", "collected_at", "id", "mood", "energy", "focus", "stress", "note", "trigger", "prompt_utc", "delay_min", "device")
+    /** The files the phone writes: data/<source>/<month>.csv. Every row has its own id. */
+    private val FILES = mapOf(
+        "self-report" to COLS,
+        "phone-days" to listOf("timestamp_utc", "timestamp_local", "source", "collected_at", "id", "date", "minutes", "pickups", "first_utc", "last_utc", "quiet_start_utc", "quiet_end_utc", "looked_min"),
+        "phone-use" to listOf("timestamp_utc", "timestamp_local", "source", "collected_at", "id", "date", "app", "minutes"),
+    )
+    private val JSONObject.file get() = optString("source", "self-report")
     private val AMS = ZoneId.of("Europe/Amsterdam")
-    private fun utc(i: Instant) = DateTimeFormatter.ISO_INSTANT.format(i.truncatedTo(ChronoUnit.SECONDS))
-    private fun lokaal(i: Instant) = ZonedDateTime.ofInstant(i.truncatedTo(ChronoUnit.SECONDS), AMS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    internal fun utc(i: Instant) = DateTimeFormatter.ISO_INSTANT.format(i.truncatedTo(ChronoUnit.SECONDS))
+    internal fun lokaal(i: Instant) = ZonedDateTime.ofInstant(i.truncatedTo(ChronoUnit.SECONDS), AMS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
     /** One row, the same as checkin.js makes. [prompt] = when the notification was sent (ms), null = filled in by yourself. */
     fun row(waarden: Map<String, Int>, notitie: String, prompt: Long?, nu: Instant = Instant.now()): JSONObject {
@@ -120,10 +127,19 @@ object Archief {
         val rij = row(waarden, notitie, prompt)
         change(context) { it + rij }
         SendLater.schedule(context)
-        return verstuur(context)
+        verstuur(context)
+        return wachtend(context) == 0
     }
+    /** Rows about phone use. A row that already waits isn't added again. */
+    fun add(context: Context, rows: List<JSONObject>) {
+        if (rows.isEmpty()) return
+        change(context) { (it + rows).distinctBy { r -> r.file to r.getString("id") } }
+        SendLater.schedule(context)
+    }
+    fun drop(context: Context, vararg files: String) = change(context) { all -> all.filter { it.file !in files } }
 
-    fun wachtend(context: Context) = queue(context).size
+    /** Check-ins that still have to be sent. */
+    fun wachtend(context: Context) = queue(context).count { it.file == "self-report" }
 
     /** Sends what waits (one commit per month file). true = nothing waits any more. */
     @Synchronized
@@ -131,9 +147,10 @@ object Archief {
         val rijen = queue(context)
         if (rijen.isEmpty()) return true
         if (!heeftToken(context)) return false
-        for ((maand, lijst) in rijen.groupBy { it.getString("timestamp_local").take(7) }) {
+        for ((where, lijst) in rijen.groupBy { it.file to it.getString("timestamp_local").take(7) }) {
+            val (file, maand) = where
             val sent = lijst.map { it.getString("id") }.toSet()
-            if (voegToe(context, "data/self-report/$maand.csv", lijst)) change(context) { all -> all.filter { it.getString("id") !in sent } }
+            if (voegToe(context, file, maand, lijst)) change(context) { all -> all.filter { it.file != file || it.getString("id") !in sent } }
         }
         return queue(context).isEmpty()
     }
@@ -143,7 +160,20 @@ object Archief {
         return if (Regex("[\",\\n\\r]").containsMatchIn(s)) "\"" + s.replace("\"", "\"\"") + "\"" else s
     }
 
-    private fun voegToe(context: Context, path: String, rijen: List<JSONObject>): Boolean {
+    /** The file with the new rows in it. null = they were all there already. */
+    internal fun merged(tekst: String, wanted: List<String>, rijen: List<JSONObject>): String? {
+        if (tekst.isBlank()) return wanted.joinToString(",") + "\n" + rijen.joinToString("\n") { r -> wanted.joinToString(",") { esc(r.opt(it)) } } + "\n"
+        val cols = tekst.lineSequence().first().split(",").map { it.trim('"') }.toMutableList()
+        for (c in wanted) if (c !in cols) cols += c
+        val at = cols.indexOf("id")
+        val todo = rijen.filter { r -> r.getString("id").let { id -> if (at == 0) !tekst.contains("\n$id,") else !tekst.contains(",$id,") } }
+        if (todo.isEmpty()) return null
+        val body = tekst.lines().drop(1).filter { it.isNotBlank() }.joinToString("\n")
+        return cols.joinToString(",") + "\n" + (if (body.isNotEmpty()) "$body\n" else "") + todo.joinToString("\n") { r -> cols.joinToString(",") { esc(r.opt(it)) } } + "\n"
+    }
+
+    private fun voegToe(context: Context, file: String, maand: String, rijen: List<JSONObject>): Boolean {
+        val path = "data/$file/$maand.csv"
         repeat(3) {
             try {
                 val cur = call(context, "GET", path)
@@ -151,18 +181,8 @@ object Archief {
                     val j = JSONObject(cur.body)
                     String(Base64.decode(j.optString("content"), Base64.DEFAULT)) to j.getString("sha")
                 } else if (cur.code == 404) "" to null else return false
-                val nieuw: String
-                if (tekst.isNotBlank()) {
-                    val cols = tekst.lineSequence().first().split(",").map { it.trim('"') }.toMutableList()
-                    for (c in COLS) if (c !in cols) cols += c
-                    val todo = rijen.filter { !tekst.contains(",${it.getString("id")},") }
-                    if (todo.isEmpty()) return true
-                    val body = tekst.lines().drop(1).filter { it.isNotBlank() }.joinToString("\n")
-                    nieuw = cols.joinToString(",") + "\n" + (if (body.isNotEmpty()) "$body\n" else "") + todo.joinToString("\n") { r -> cols.joinToString(",") { esc(r.opt(it)) } } + "\n"
-                } else {
-                    nieuw = COLS.joinToString(",") + "\n" + rijen.joinToString("\n") { r -> COLS.joinToString(",") { esc(r.opt(it)) } } + "\n"
-                }
-                val put = JSONObject().put("message", "Check-in ${rijen.first().getString("timestamp_utc")} (phone)")
+                val nieuw = merged(tekst, FILES.getValue(file), rijen) ?: return true
+                val put = JSONObject().put("message", if (file == "self-report") "Check-in ${rijen.first().getString("timestamp_utc")} (phone)" else "Phone use $maand (phone)")
                     .put("content", Base64.encodeToString(nieuw.toByteArray(), Base64.NO_WRAP))
                 if (sha != null) put.put("sha", sha)
                 val r = call(context, "PUT", path, put.toString())
@@ -182,6 +202,6 @@ object Archief {
         val kop = tekst.lineSequence().firstOrNull()?.split(",")?.map { it.trim('"') } ?: emptyList()
         val i = kop.indexOf("timestamp_local")
         val uitArchief = if (i < 0) 0 else tekst.lines().drop(1).count { it.split(",").getOrNull(i)?.startsWith(vandaag) == true }
-        return uitArchief + queue(context).count { it.getString("timestamp_local").startsWith(vandaag) }
+        return uitArchief + queue(context).count { it.file == "self-report" && it.getString("timestamp_local").startsWith(vandaag) }
     }
 }

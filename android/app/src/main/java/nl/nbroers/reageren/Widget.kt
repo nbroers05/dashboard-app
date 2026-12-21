@@ -174,13 +174,14 @@ class SendJob : JobService() {
         val app = applicationContext
         running = appScope.launch(Dispatchers.IO) {
             Store.load(app)
+            Phone.collect(app)
             if (Store.state.value.waiting > 0) Store.refreshTasks(app)
             val checkins = Archief.verstuur(app)
             Store.load(app)
             Widget.draw(app)
             // Not linked any more: nothing left to try. Otherwise again later, with longer and longer pauses.
             val s = Store.state.value
-            jobFinished(params, s.linked && !s.loginExpired && (s.waiting > 0 || (!checkins && !s.archiveExpired)))
+            jobFinished(params, params.jobId != Phone.JOB && s.linked && !s.loginExpired && (s.waiting > 0 || (!checkins && !s.archiveExpired)))
         }
         return true
     }
