@@ -18,7 +18,9 @@ class HttpResult(val code: Int, val body: String)
 class NeedLogin : Exception()
 
 object Web {
-    fun call(method: String, url: String, headers: Map<String, String>, body: String? = null): HttpResult {
+    fun call(method: String, url: String, headers: Map<String, String>, body: String? = null): HttpResult = send(method, url, headers, body?.toByteArray(), "application/json")
+
+    fun send(method: String, url: String, headers: Map<String, String>, body: ByteArray?, type: String): HttpResult {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
@@ -28,8 +30,8 @@ object Web {
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) {
                 c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toByteArray()) }
+                c.setRequestProperty("Content-Type", type)
+                c.outputStream.use { it.write(body) }
             }
             val code = c.responseCode
             val stream = if (code < 400) c.inputStream else c.errorStream

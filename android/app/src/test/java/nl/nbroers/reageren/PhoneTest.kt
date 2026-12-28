@@ -150,7 +150,7 @@ class PhoneTest {
         Prefs(app).cleanUp(); Store.load(app)
         assertTrue(Store.state.value.linked); assertEquals(1, Archief.wachtend(app)); assertTrue(Archief.heeftToken(app))
         assertEquals(setOf("dash.pw", "archief.token", "checkin.queue"), prefs.all.keys)
-        prefs.edit().putString(CRASH, "x").putString("sun", "1 2").commit(); Prefs(app).cleanUp(); assertEquals("x", prefs.getString(CRASH, null)); assertEquals("1 2", prefs.getString("sun", null))
+        prefs.edit().putString(CRASH, "x").putString("sun", "1 2").putString(SPACE, "vinted").commit(); Prefs(app).cleanUp(); assertEquals("the last space survives a start", "vinted", prefs.getString(SPACE, null)); assertEquals("x", prefs.getString(CRASH, null)); assertEquals("1 2", prefs.getString("sun", null))
     }
 }
 
@@ -169,5 +169,18 @@ class StartTest {
             s.recreate(); rule.waitForIdle()
             assertTrue("turning the phone doesn't open the check-in again", rule.onAllNodes(androidx.compose.ui.test.hasText("How are you right now?")).fetchSemanticsNodes().isEmpty())
         }
+    }
+    private fun launched(uri: String?, look: () -> Unit) {
+        val intent = android.content.Intent(if (uri == null) android.content.Intent.ACTION_MAIN else android.content.Intent.ACTION_VIEW, uri?.let(android.net.Uri::parse), ApplicationProvider.getApplicationContext(), MainActivity::class.java)
+        androidx.test.core.app.ActivityScenario.launch<MainActivity>(intent).use { rule.waitForIdle(); look() }
+    }
+    private fun at(space: String) = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("$space, change space")).fetchSemanticsNodes().isNotEmpty()
+    @Test fun opensOnTheSpaceUsedLast() {
+        // Only looks at the screen: AndroidX keeps the pretend phone of an earlier test for the model, so its settings can't be read here
+        launched(null) { assertTrue(at("Dashboard")) }
+        launched("dashboard://vinted/t1") { assertTrue(at("Vinted")) }
+        launched(null) { assertTrue(at("Vinted")) }
+        launched("dashboard://today") { assertTrue(at("Dashboard")) }
+        launched(null) { assertTrue(at("Dashboard")) }
     }
 }

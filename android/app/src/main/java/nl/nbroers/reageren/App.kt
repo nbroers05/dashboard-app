@@ -23,7 +23,7 @@ import java.time.LocalDate
 data class AppData(
     val now: Long, val store: Store.State = Store.State(), val events: List<Afspraak> = emptyList(), val calendar: Boolean = true,
     val weather: Weer? = null, val checkins: Int? = null, val update: String? = null, val version: String = "", val crash: String? = null,
-    val phone: Phone.State = Phone.State(),
+    val phone: Phone.State = Phone.State(), val shop: Shop.State = Shop.State(),
 ) {
     val today: LocalDate get() = now.day()
     val shared: Shared? get() = store.shared
@@ -52,11 +52,13 @@ interface Actions {
     suspend fun aggregate(group: String): Store.Group?
     /** Asks for the calendar if needed. false = not allowed. */
     suspend fun mayChange(): Boolean
+    val shop: ShopActions
 }
 /** LATER: waits for a connection. LINK: waits until the phone is linked again. */
 enum class Sent { YES, LATER, LINK }
 
-enum class Screen { TODAY, PLANNER, DATA, PAY, SETTINGS }
+/** The tabs of every space (see Spaces.kt), and the pages behind them. */
+enum class Screen { TODAY, PLANNER, DATA, SHOP, STOCK, MONEY, PAY, SETTINGS }
 
 /** Where a link from a notification or the widget goes. */
 sealed interface Link {
@@ -64,6 +66,8 @@ sealed interface Link {
     data object Add : Link
     /** [prompt]: when the notification was sent, in ms */
     data class Checkin(val prompt: Long?) : Link
+    /** [todo]: which to-do to show, null = just the shop */
+    data class Vinted(val todo: String?) : Link
 }
 fun parseLink(uri: String, now: Long): Link? {
     val where = uri.removePrefix("dashboard://").takeIf { it != uri }?.trimEnd('/') ?: return null
@@ -71,14 +75,23 @@ fun parseLink(uri: String, now: Long): Link? {
         where == "today" -> Link.Today
         where == "add" -> Link.Add
         where == "checkin" || where.startsWith("checkin-") -> Link.Checkin(where.substringAfter("-", "").toLongOrNull()?.takeIf { it in 1..now / 1000 }?.let { it * 1000 })
+        where == "vinted" -> Link.Vinted(null)
+        where.startsWith("vinted/") -> Link.Vinted(runCatching { java.net.URLDecoder.decode(where.removePrefix("vinted/"), "UTF-8") }.getOrNull()?.takeIf { it.isNotBlank() })
         else -> null
     }
 }
 
 /** Where you are in the app. Lives as long as the app is open, also when the screen turns. */
-class AppState(today: LocalDate) {
-    var screen by mutableStateOf(Screen.TODAY); private set
-    var from by mutableStateOf(Screen.TODAY); private set
+class AppState(today: LocalDate, start: Space = SPACES.first(), private val remember: (Space) -> Unit = {}) {
+    var space by mutableStateOf(start); private set
+    var screen by mutableStateOf(start.home); private set
+    /** The tab that a page behind it goes back to. */
+    var from by mutableStateOf(start.home); private set
+    /** The list with the spaces is open. */
+    var switching by mutableStateOf(false)
+    /** Which part of Settings you see. */
+    var section by mutableStateOf(start)
+    val shop = ShopUi()
     var draft by mutableStateOf("")
     var message by mutableStateOf(""); private set
     var undo by mutableStateOf<(() -> Unit)?>(null); private set
@@ -99,10 +112,12 @@ class AppState(today: LocalDate) {
 
     fun go(to: Screen) {
         finish()
-        if (to == Screen.PAY || to == Screen.SETTINGS) from = if (screen == Screen.DATA) Screen.DATA else if (screen == Screen.PAY || screen == Screen.SETTINGS) from else Screen.TODAY
-        screen = to; draft = ""; say("")
+        if (spaceOf(screen) != null) from = screen
+        if (to == Screen.SETTINGS) section = space
+        spaceOf(to)?.let { if (it != space) { space = it; remember(it) } }
+        screen = to; draft = ""; switching = false; shop.flow = null; shop.item = null; shop.focus = null; say("")
     }
-    fun back() = go(if (screen == Screen.PAY || screen == Screen.SETTINGS) from else Screen.TODAY)
+    fun back() = go(if (spaceOf(screen) == null) from else space.home)
     fun say(text: String, undo: (() -> Unit)? = null) { message = text; this.undo = undo }
     fun deleteLater(key: String, run: () -> Unit) {
         finish()
@@ -120,32 +135,38 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
     // A new day while the app is open: the planner moves along if it stood on today
     var known by remember { mutableStateOf(data.today) }
     LaunchedEffect(data.today) { if (state.day == known) state.day = data.today; known = data.today }
+    // The line of the shop is fresh when you look at it
+    LaunchedEffect(state.space, state.switching) { if (state.switching || state.space.id == "vinted") act.shop.refresh() }
+    LaunchedEffect(state.space, data.store.linked) { if (state.space.id == "vinted" && data.store.linked) act.shop.askNotifyOnce() }
     LaunchedEffect(state.message) { if (state.message.isNotEmpty()) { delay(6000); state.finish(); state.say("") } }
-    BackHandler(state.screen != Screen.TODAY) { state.back() }
+    BackHandler(state.screen != state.space.home) { state.back() }
     val shown = if (state.hidden == null) data else data.copy(events = data.events.filter { PlanItem(it, null).key != state.hidden })
     PaintedTheme(evening) {
-        Box(Modifier.fillMaxSize()) {
+        val flow = state.shop.flow
+        if (flow != null) ShootFlow(flow, data, state, act, scope)
+        else Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     key(state.screen) {
-                        when (state.screen) {
-                            Screen.TODAY -> TodayScreen(shown, state, act)
-                            Screen.PLANNER -> PlannerScreen(shown, state, act)
-                            Screen.DATA -> DataScreen(shown, state, act)
+                        when (val screen = state.screen) {
                             Screen.PAY -> PayScreen(shown) { state.back() }
                             Screen.SETTINGS -> SettingsScreen(shown, state, act)
+                            else -> state.space.tabs.first { it.screen == screen }.content(shown, state, act)
                         }
                     }
                 }
                 DockArea {
                     if (state.message.isNotEmpty() && state.draft.isBlank()) MessageBar(state)
                     if (data.shared != null && (state.screen == Screen.TODAY || state.screen == Screen.PLANNER)) AddTask(data, state, act)
-                    val tab = if (state.screen.ordinal < 3) state.screen else state.from
-                    Dock(tab.ordinal) { state.go(Screen.entries[it]) }
+                    val tabs = state.space.tabs
+                    val on = if (spaceOf(state.screen) != null) state.screen else state.from
+                    Dock(tabs.map { it.name to it.icon }, tabs.indexOfFirst { it.screen == on }) { state.go(tabs[it].screen) }
                 }
             }
             state.open?.let { item -> BackHandler { state.open = null }; AppointmentSheet(item, data, state, act, scope) }
+            state.shop.item?.let { id -> data.shop.shop?.items?.firstOrNull { it.id == id } }?.let { item -> BackHandler { state.shop.item = null }; ItemSheet(item, data, state, act) }
             if (state.checkin) { BackHandler { state.checkin = false }; CheckinSheet(state, act, scope) }
+            if (state.switching) { BackHandler { state.switching = false }; Switcher(data, state) }
         }
     }
 }

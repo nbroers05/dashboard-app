@@ -1,6 +1,12 @@
 # Changelog
 
-The phone app has its own list in [android/README.md](android/README.md). Below: the Windows app, retired on 19-11-2026.
+The phone app has its own list in [android/README.md](android/README.md). Below: its newest version in short, then the Windows app, retired on 19-11-2026.
+
+## Phone app 1.2.0 (28 Dec 2026)
+
+- Two spaces, Dashboard and Vinted, with a switcher top left and their own tabs. The app opens on the one you used last.
+- Vinted: Home, Stock, Money, guided camera, notifications and a part in Settings. It replaces the separate Vinted Shop app.
+- New permissions: camera (asked at the first Shoot item) and notifications.
 
 ## 0.1.1 (2 nov 2026)
 

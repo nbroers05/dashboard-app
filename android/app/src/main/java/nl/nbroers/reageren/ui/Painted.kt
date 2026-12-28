@@ -170,6 +170,9 @@ object Icons {
     const val TODAY = "M4 11l8-7 8 7v9h-5v-6H9v6H4z"
     const val PLANNER = "M4 6h16v14H4zM4 10.5h16M8 3v5M16 3v5"
     const val DATA = "M5 20v-8M12 20V5M19 20v-11"
+    const val HANGER = "M9.5 7.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.4M12 11.2L3.5 17.5v1.5h17v-1.5z"
+    const val STOCK = "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"
+    const val MONEY = "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 0 1 0-17zM15.5 8.6a4.4 4.4 0 1 0 0 6.8M7 10.8h5.5M7 13.2h5.5"
     const val RIGHT = "M9 6l6 6-6 6"; const val LEFT = "M15 6l-6 6 6 6"; const val DOWN = "M6 9l6 6 6-6"; const val UP = "M6 15l6-6 6 6"
     const val GEAR = "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.4 7.4 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
     const val CHECK = "M5.5 12.5l4.3 4.3 8.7-9"
@@ -181,12 +184,13 @@ enum class Art(@DrawableRes val image: Int, val glow: Color, val ink: Color = Co
     SHADE(R.drawable.shade, Color(0xE015352F)), SEA(R.drawable.sea, Color(0xD904283F)), MARKET(R.drawable.market, Color(0xE60A2A1E), dim = Color(0x590A2A1E)),
 }
 
-/** A whole screen: the painting on top, the tiles over its lower edge. Scrolls as one. */
+/** A whole screen: the painting on top, the tiles over its lower edge. Scrolls as one. [menu]: the button top left, above the title. */
 @Composable
-fun Page(title: String, sentence: String, art: Art, height: Dp = 188.dp, corner: @Composable () -> Unit = {}, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun Page(title: String, sentence: String, art: Art, height: Dp = 188.dp, corner: @Composable () -> Unit = {}, menu: (@Composable () -> Unit)? = null, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPaint.current
     val top = max(40.dp, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
-    val all = height + top - 40.dp
+    val row = if (menu == null) 0.dp else 54.dp
+    val all = height + top - 40.dp + row
     Box(Modifier.fillMaxSize().drawBehind { drawRect(p.page) }.verticalScroll(scroll)) {
         Box(Modifier.fillMaxWidth().height(all).clip(RectangleShape)) {
             Image(painterResource(art.image), null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop)
@@ -194,7 +198,8 @@ fun Page(title: String, sentence: String, art: Art, height: Dp = 188.dp, corner:
             if (art.veil && p.veil.alpha > 0) Box(Modifier.fillMaxSize().drawBehind { drawRect(p.veil) })
             Image(painterResource(R.drawable.walker), null, Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 19.dp).size(128.dp, 66.dp), colorFilter = ColorFilter.tint(Color(0x38000000)))
             Image(painterResource(R.drawable.walker), null, Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 23.dp).size(128.dp, 66.dp))
-            Column(Modifier.padding(start = 18.dp, top = top)) {
+            if (menu != null) Box(Modifier.padding(start = 16.dp, top = top)) { menu() }
+            Column(Modifier.padding(start = 18.dp, top = top + row)) {
                 Letters(title, art)
                 val glow = with(LocalDensity.current) { Shadow(art.glow, Offset(0f, 3.dp.toPx()), 9.dp.toPx()) }
                 val size = if (height > 190.dp) 23f else 21f
@@ -300,15 +305,15 @@ fun Segments(options: List<String>, selected: Int?, modifier: Modifier = Modifie
     }
 
 @Composable
-fun PaintField(value: String, onChange: (String) -> Unit, hint: String, label: String, modifier: Modifier = Modifier, height: Dp = 50.dp, password: Boolean = false, onDone: (() -> Unit)? = null) {
+fun PaintField(value: String, onChange: (String) -> Unit, hint: String, label: String, modifier: Modifier = Modifier, height: Dp = 50.dp, password: Boolean = false, lines: Int = 1, type: KeyboardType = KeyboardType.Text, onDone: (() -> Unit)? = null) {
     val p = LocalPaint.current
     BasicTextField(
-        value, onChange, modifier.semantics { contentDescription = label }, singleLine = true, textStyle = textStyle(16f, false, p.ink, line = 1.35f), cursorBrush = SolidColor(p.accent),
+        value, onChange, modifier.semantics { contentDescription = label }, singleLine = lines == 1, minLines = lines, textStyle = textStyle(16f, false, p.ink, line = 1.35f), cursorBrush = SolidColor(p.accent),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(if (password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(if (password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, keyboardType = if (password) KeyboardType.Password else type, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
     ) { inner ->
-        Box(Modifier.drawBehind { plate(7.dp, SolidColor(p.well), p.border, Color(0x1F000000)) }.heightIn(min = height).padding(horizontal = 12.dp), Alignment.CenterStart) {
+        Box(Modifier.drawBehind { plate(7.dp, SolidColor(p.well), p.border, Color(0x1F000000)) }.heightIn(min = height).padding(horizontal = 12.dp, vertical = if (lines > 1) 11.dp else 0.dp), if (lines > 1) Alignment.TopStart else Alignment.CenterStart) {
             if (value.isEmpty()) Txt(hint, color = p.muted, maxLines = 1)
             inner()
         }
@@ -326,11 +331,12 @@ fun DockArea(content: @Composable ColumnScope.() -> Unit) {
     }.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(14.dp, 12.dp, 14.dp, 14.dp), content = content)
 }
 
+/** The tabs of one space, each a name and an icon. */
 @Composable
-fun Dock(selected: Int, onSelect: (Int) -> Unit) {
+fun Dock(tabs: List<Pair<String, String>>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPaint.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        listOf("Today" to Icons.TODAY, "Planner" to Icons.PLANNER, "Data" to Icons.DATA).forEachIndexed { i, (name, icon) ->
+        tabs.forEachIndexed { i, (name, icon) ->
             val on = i == selected
             Row(Modifier.weight(1f).fillMaxHeight().selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(i) }
                 .drawBehind { if (on) { boxShadow(10.dp, 2.dp, 5.dp, Color.Black); plate(10.dp, paintBrush(p), null, Color(0x66FFFFFF)) } }

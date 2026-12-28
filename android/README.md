@@ -1,12 +1,26 @@
 # Phone app (Android)
 
-The Dashboard app for the S24, in the Painted style (Jetpack Compose). Three tabs at the bottom, two pages behind them:
+The Dashboard app for the S24, in the Painted style (Jetpack Compose). It has two **spaces**, Dashboard and Vinted, each with its own tabs at the bottom. The button top left switches between them and shows one line about each. The app opens on the space you used last.
+
+## Dashboard
 
 - **Today**: what comes next (for a shift: when to leave home and whether it rains), today's tasks and Canvas, later tasks, check-in and AH pay. Type a task in plain words, like "dentist Tuesday 14:00".
 - **Planner**: week or month, the day as a timeline, tasks of that day and deadlines. Tap your own appointment to move or delete it. Shifts, lectures, Canvas, repeating appointments and ones with guests can't be changed here.
 - **Data**: 63 measurements over 7 days, 30 days or this year. The check-in answers stay closed until there are 120.
 - **AH pay** (from Today or Data): gross for this pay period first, then hours, how it adds up and every shift.
-- **Settings** (the gear on Today): link with the passphrase, calendar, version and the last crash.
+- **Settings** (the gear): a part for Dashboard (link with the passphrase, calendar, phone use, version and the last crash) and a part for Vinted.
+
+## Vinted
+
+The shop that Claude runs on the PC. The phone shows how it stands and sends commands; the PC picks them up within a minute, or later when it's off.
+
+- **Home**: shop and PC status, listed, sold and profit, Shoot item, Start run, photos not sent yet, to-dos with their buttons, and what Claude did.
+- **Stock**: every item by status. Tap one to change its price or open it on Vinted.
+- **Money**: profit, sales per week, best sellers and costs.
+- **Shoot item**: a guided camera per kind of item with an outline, a level and a light check. Then look at the photos, add size, lowest price and notes, and send. What isn't sent stays on the phone.
+- **Settings, Vinted**: pause, run model, notes to Claude, price changes and notifications.
+
+The phone looks every 15 minutes or so (`ShopJob`) and notifies about something to ship, a purchase to approve or a finished run. Tapping it opens that to-do. Android asks for the camera the first time you shoot an item, and for notifications the first time you open Vinted.
 
 The **widget** shows what comes next, the first two tasks and New task. It refreshes every half hour.
 
@@ -14,10 +28,15 @@ The **widget** shows what comes next, the first two tasks and New task. It refre
 
 - Calendar: the phone itself. Weather: Open-Meteo and Buienradar.
 - Tasks, Canvas, exams and the wage: the dashboard's Supabase (`todo.items`, `_phone.status`, `exams.list`, `_phone.wage`). The PC prepares Canvas, so that lags behind while the PC is off.
+- Vinted: the same Supabase and login. The PC writes `_vinted.state`; the phone writes `_vinted.cmd.*` and puts photos in the bucket `vinted-inbox`. The PC side is `helper/shop.py` in the dashboard.
 - Measurements and check-ins: the private archive, with the token from the login bundle.
 - The passphrase is never stored. What the app does store is locked with a key of the phone.
 
-Links into the app: `dashboard://today`, `add`, `checkin` and `checkin-<unix time of the notification>`.
+Links into the app: `dashboard://today`, `add`, `checkin`, `checkin-<unix time of the notification>`, `vinted` and `vinted/<to-do id>`.
+
+## Adding a space
+
+Add one entry to `SPACES` in `Spaces.kt`: a name, its tabs (each with a `Screen`), the line in the switcher and its part of Settings. The switcher, the bar at the bottom, Settings and remembering the last space follow from that list.
 
 Keep these the same: the pay rules in `logic/Pay.kt` and `widgets/ah.js`; the words in `logic/Words.kt` and `widgets/plan-core.js`; the check-in columns in `Archief.kt` and `widgets/checkin.js`.
 
@@ -38,12 +57,13 @@ Every version must be signed with the same key. It is stored as a secret on GitH
 - A push to the branch `new-app` tests on GitHub. A push to `main` that touches `android/` **makes a release**, and the phone then offers it.
 - New version: raise `versionName` and `versionCode` in `app/build.gradle.kts`.
 
-Tests use a made-up wage. Nothing personal goes into this public repo.
+Tests use a made-up wage, shop and camera. Nothing personal goes into this public repo.
 
 ## Versions
 
 | Version | What |
 |---|---|
+| 1.2.0 | **Vinted moves in**: two spaces with a switcher top left, each with its own tabs. Vinted has Home, Stock, Money, the guided camera, notifications and a part in Settings, all in the Painted style and with the login the app already had. Replaces the separate Vinted Shop app. |
 | 1.1.0 | **Phone use**: after one switch in Settings the app collects screen time, time per app, pickups and the last use of the day from Android's own log (`Phone.kt`, `logic/Usage.kt`) and sends whole days to the private archive. Data shows them, with an estimate of sleep. Only totals go to the dashboard, never what happens in an app. |
 | 1.0.0 | **A new app**: Today, Planner, Data and AH pay in the Painted style, a widget and a new icon. Works without a connection and sends later. Moves and deletes your own appointments. AH pay follows the real pay periods (4 or 5 weeks). Gone: Reply, Media, the mini player, habits and Memory Lane. |
 | 0.9.0 | Live to-do: the list (and the count on Today) refreshes every 3 seconds while the app is open, and a change on the phone pings the dashboard so it shows there within a second or two (dashboard 1.10.0). |

@@ -21,7 +21,7 @@ class PaintedShots : Shots() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PaintButton("Month") {}; PaintButton("Add", main = true) {}; PaintButton("Off", enabled = false) {}; TextButton("Undo") {} }
                 }
             }
-            DockArea { PaintField("", {}, "New task, like: dentist Tuesday 14:00", "New task", Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)); Dock(0) {} }
+            DockArea { PaintField("", {}, "New task, like: dentist Tuesday 14:00", "New task", Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)); Dock(listOf("Today" to Icons.TODAY, "Planner" to Icons.PLANNER, "Data" to Icons.DATA), 0) {} }
         }
     }
     @Test fun day() = shot("parts-day") { Parts(false) }

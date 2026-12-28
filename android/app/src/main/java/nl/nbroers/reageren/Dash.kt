@@ -7,6 +7,7 @@ import nl.nbroers.reageren.logic.objects
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 import java.time.LocalDate
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -16,7 +17,7 @@ import javax.crypto.spec.PBEKeySpec
  * (sync.js): the password is PBKDF2-SHA256(passphrase, "dashboard-supabase-v1:<url>", 600,000 rounds), 32 bytes base64.
  * The passphrase itself is never stored; only that derived password, encrypted with a key of the device.
  * In it: the status the dashboard prepares for the phone (_phone.status), the AH wage (_phone.wage), the tasks
- * (todo.items), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
+ * (todo.items), the Vinted shop (_vinted.state, _vinted.cmd.* and the photo folder vinted-inbox, see Shop.kt), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
  */
 object Dash {
     const val URL = "https://pakweewdaxaaxupdpfyu.supabase.co"
@@ -130,6 +131,32 @@ object Dash {
         token(context)
         val row = JSONObject().put("user_id", userId).put("key", key).put("value", value).put("updated_at", java.time.Instant.now().toString())
         rest(context, "POST", "dashboard_settings?on_conflict=user_id,key", JSONArray().put(row).toString(), "resolution=merge-duplicates,return=minimal")
+    }
+
+    // ---------- The Vinted shop ----------
+    /** The shop as the PC last wrote it, or null when there's nothing yet. */
+    @Throws(IOException::class, NeedLogin::class)
+    fun shopState(context: Context): JSONObject? =
+        JSONArray(rest(context, "GET", "dashboard_settings?select=value&key=eq._vinted.state")).objects().firstOrNull()?.optJSONObject("value")
+
+    /** Commands the PC hasn't handled yet, newest last. */
+    @Throws(IOException::class, NeedLogin::class)
+    fun shopWaiting(context: Context): List<JSONObject> =
+        JSONArray(rest(context, "GET", "dashboard_settings?select=key,value&key=like." + URLEncoder.encode("_vinted.cmd.*", "UTF-8") + "&order=key")).objects().mapNotNull { it.optJSONObject("value") }
+
+    @Throws(IOException::class, NeedLogin::class)
+    fun shopCommand(context: Context, type: String, data: JSONObject) {
+        val id = "%d-%04x".format(java.util.Locale.ROOT, System.currentTimeMillis(), (0..0xffff).random())
+        writeSetting(context, "_vinted.cmd.$id", data.put("type", type).put("t", java.time.OffsetDateTime.now().withNano(0).toString()))
+    }
+
+    /** One photo to <user id>/<folder>/<name>; the PC picks it up and deletes it. */
+    @Throws(IOException::class, NeedLogin::class)
+    fun shopPhoto(context: Context, folder: String, name: String, jpeg: ByteArray) {
+        fun put(): HttpResult { val t = token(context); return Web.send("POST", "$URL/storage/v1/object/vinted-inbox/$userId/$folder/$name", mapOf("apikey" to KEY, "Authorization" to "Bearer $t", "x-upsert" to "true"), jpeg, "image/jpeg") }
+        var r = put()
+        if (r.code == 401) { synchronized(this) { access = null }; r = put() }
+        if (r.code !in 200..299) throw IOException("Supabase error ${r.code}")
     }
 
     /** Write the whole to-do list (like sync.js: whole list, newest wins), then ping the dashboard so it updates at once. */

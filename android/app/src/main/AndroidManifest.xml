@@ -12,6 +12,11 @@
     <!-- What still waits to be sent also goes out after a restart of the phone -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- The Vinted space (since 1.2.0): photos of an item, and a message when there is something to ship or approve -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Phone use (since 1.1.0). Only works after switching it on yourself in Android's settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- To turn com.example.app into the name you know, and to recognise the home screen -->
@@ -37,7 +42,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- dashboard://today, add, checkin and checkin-<when the notification was sent> -->
+            <!-- dashboard://today, add, checkin, checkin-<when the notification was sent>, vinted and vinted/<to-do> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -54,6 +59,9 @@
         </receiver>
         <!-- Sends what waits as soon as there's a connection -->
         <service android:name=".SendJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Looks every quarter of an hour whether the shop needs you -->
+        <service android:name=".ShopJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Hands the downloaded update to the installer (res/xml/file_paths.xml) -->
         <provider

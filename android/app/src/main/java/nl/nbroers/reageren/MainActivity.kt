@@ -38,17 +38,18 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     private var crash by mutableStateOf(Prefs(app).get(CRASH))
     private var phone by mutableStateOf(Phone.state(app))
     private val version = Updater.installed(app)
-    val state = AppState(now.day())
+    val state = AppState(now.day(), spaceNamed(Prefs(app).get(SPACE))) { Prefs(app).put(SPACE, it.id) }
+    override val shop = PhoneShop(app)
     /** Asks Android for the calendar; the activity fills it in. */
     var askPermission: (() -> Unit)? = null
     private var answer: CompletableDeferred<Unit>? = null
 
-    init { Store.load(app) }
+    init { Store.load(app); Shop.load(app); if (Dash.linked(app)) Shop.schedule(app) }
 
-    fun data(store: Store.State) = AppData(
+    fun data(store: Store.State, shop: Shop.State) = AppData(
         now, store, events, calendar, weather,
         (checkins.takeIf { checkinsOn == now.day() } ?: 0).coerceAtLeast(store.shared?.checkins(now.day()) ?: 0).takeIf { store.linked },
-        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash, phone,
+        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash, phone, shop,
     )
 
     fun tick() { now = System.currentTimeMillis() }
@@ -82,6 +83,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
             Link.Today -> state.go(Screen.TODAY)
             Link.Add -> { state.go(Screen.TODAY); state.open = null; state.checkin = false; state.typing = true }
             is Link.Checkin -> { state.go(Screen.TODAY); state.open = null; state.prompt = link.prompt; state.checkin = true }
+            is Link.Vinted -> { state.go(Screen.SHOP); state.open = null; state.checkin = false; state.shop.focus = link.todo; appScope.launch { shop.refresh() } }
         }
     }
 
@@ -103,10 +105,10 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override suspend fun delete(e: Afspraak) = mayChange() && finish { withContext(Dispatchers.IO) { Agenda.delete(app, e) }.also { loadCalendar(); Widget.refresh(app) } }
 
     override suspend fun link(passphrase: String): String? = finish {
-        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); loadCheckins(); loadPhone() } }
+        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); Shop.schedule(app); Shop.refresh(app); loadCheckins(); loadPhone() } }
     }
     override fun unlink() {
-        appScope.launch { withContext(Dispatchers.IO) { Phone.forget(app); Dash.unlink(app); Store.forget(app) }; phone = Phone.state(app); state.data.clear(); checkins = null; Widget.refresh(app) }
+        appScope.launch { withContext(Dispatchers.IO) { Phone.forget(app); Dash.unlink(app); Shop.forget(app); Store.forget(app) }; phone = Phone.state(app); state.data.clear(); checkins = null; Widget.refresh(app) }
     }
     override fun checkUpdate() { appScope.launch { Updater.check(app, force = true) } }
     override fun installUpdate() { appScope.launch { Updater.install(app) } }
@@ -133,19 +135,23 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { model.loadCalendar() }
     }
 
+    private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         keepCrashes(applicationContext)
         Prefs(this).cleanUp()
         model.askPermission = { asked = System.currentTimeMillis(); permission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
+        model.shop.askNotify = { if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS) }
         if (savedInstanceState == null) follow(intent)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
             val store by Store.state.collectAsState()
-            val data = model.data(store)
+            val shop by Shop.state.collectAsState()
+            val data = model.data(store, shop)
             // Dark icons at the top only on the light morning painting; the bar at the bottom is always dark
-            val light = data.part == Part.MORNING && model.state.screen == Screen.TODAY && !model.state.checkin
+            val light = data.part == Part.MORNING && model.state.screen == Screen.TODAY && !model.state.checkin && !model.state.switching && model.state.shop.flow == null
             SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = false } }
             DashboardApp(data, model.state, model, appScope)
         }
@@ -170,6 +176,8 @@ class MainActivity : ComponentActivity() {
         launch { delay(3000); every(3000) { Store.refreshTasks(app) } }
         launch { every(300_000) { if (Store.state.value.linked) model.loadCheckins() } }
         launch { every(600_000) { model.loadPhone() } }
+        // The shop: often while you look at it, else only for the line in the list with spaces
+        launch { every(15_000) { Shop.refresh(app, if (model.state.space.id == "vinted") 0 else 120_000) } }
         launch { Updater.check(app) }
         try { awaitCancellation() } finally { contentResolver.unregisterContentObserver(watcher) }
     }

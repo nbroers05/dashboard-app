@@ -46,7 +46,7 @@ fun PlannerScreen(data: AppData, state: AppState, act: Actions) {
     val items = remember(data.events, data.shared) { planItems(data.events, data.shared) }
     val day = state.day
     val sentence = weekSentence(items, day.monday()).let { if (day.monday() == data.today.monday()) it else it.replace("this week", "that week") }
-    Page("Planner", if (data.calendar) sentence else "Your days in one place.", if (LocalPaint.current.evening) Art.WATER else Art.SHADE) {
+    Page("Planner", if (data.calendar) sentence else "Your days in one place.", if (LocalPaint.current.evening) Art.WATER else Art.SHADE, menu = { SpaceButton(state) }) {
         if (!data.calendar) Notice("Your calendar", "Show your shifts and appointments here.", "Allow") { act.askCalendar() }
         DayPicker(data, state, items)
         Tile {

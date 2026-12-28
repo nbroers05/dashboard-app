@@ -9,32 +9,44 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import nl.nbroers.reageren.*
 
+/** One page, with a part for every space. The gear opens the part of the space you are in. */
 @Composable
 fun SettingsScreen(data: AppData, state: AppState, act: Actions) {
     Page("Settings", "Dashboard ${data.version}.", if (LocalPaint.current.evening) Art.WATER else Art.SHADE, corner = { PaintButton("Back") { state.back() } }) {
-        if (data.store.linked && !data.store.loginExpired && !data.store.archiveExpired) Linked(data.store.waiting, act) else Link(act, data.store.linked && !data.store.loginExpired)
-        Tile {
-            TileTitle("Your calendar")
-            Note(if (data.calendar) "Dashboard reads it, and only changes an appointment when you move or delete it yourself." else "Not allowed yet, so there are no shifts or appointments.", Modifier.padding(top = 6.dp))
-            if (!data.calendar) PaintButton("Allow", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.askCalendar() }
-        }
-        PhoneUse(data, act)
-        Tile {
-            TileTitle("Version ${data.version}")
-            Note(when (Updater.state) {
-                "checking" -> "Looking for a new version."; "latest" -> "This is the newest one."; "downloading" -> "Downloading, ${Updater.progress}%."
-                "available" -> "Version ${data.update.orEmpty()} is ready."; else -> "Looks for a new version when you open the app."
-            }, Modifier.padding(top = 6.dp, bottom = 12.dp))
-            if (data.update != null) PaintButton("Install", Modifier.padding(bottom = 3.dp), true) { act.installUpdate() } else PaintButton("Check now", Modifier.padding(bottom = 3.dp)) { act.checkUpdate() }
-            Updater.error?.let { Txt(it, Modifier.padding(top = 10.dp), color = LocalPaint.current.late) }
-        }
-        val crash = data.crash ?: return@Page
-        val clipboard = LocalClipboardManager.current
-        Tile {
-            TileTitle("It crashed once")
-            Note(crash.lineSequence().take(3).joinToString("\n"), Modifier.padding(top = 6.dp, bottom = 12.dp), 14f)
-            Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Copy all of it", main = true) { clipboard.setText(AnnotatedString(crash)) }; PaintButton("Clear") { act.clearCrash() } }
-        }
+        Segments(SPACES.map { it.name }, SPACES.indexOf(state.section)) { state.section = SPACES[it] }
+        state.section.settings(data, state, act)
+    }
+}
+
+/** The link with the dashboard. Every space uses it. */
+@Composable
+fun YourLink(data: AppData, act: Actions) =
+    if (data.store.linked && !data.store.loginExpired && !data.store.archiveExpired) Linked(data.store.waiting, act) else Link(act, data.store.linked && !data.store.loginExpired)
+
+@Composable
+fun DashboardSettings(data: AppData, state: AppState, act: Actions) {
+    YourLink(data, act)
+    Tile {
+        TileTitle("Your calendar")
+        Note(if (data.calendar) "Dashboard reads it, and only changes an appointment when you move or delete it yourself." else "Not allowed yet, so there are no shifts or appointments.", Modifier.padding(top = 6.dp))
+        if (!data.calendar) PaintButton("Allow", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.askCalendar() }
+    }
+    PhoneUse(data, act)
+    Tile {
+        TileTitle("Version ${data.version}")
+        Note(when (Updater.state) {
+            "checking" -> "Looking for a new version."; "latest" -> "This is the newest one."; "downloading" -> "Downloading, ${Updater.progress}%."
+            "available" -> "Version ${data.update.orEmpty()} is ready."; else -> "Looks for a new version when you open the app."
+        }, Modifier.padding(top = 6.dp, bottom = 12.dp))
+        if (data.update != null) PaintButton("Install", Modifier.padding(bottom = 3.dp), true) { act.installUpdate() } else PaintButton("Check now", Modifier.padding(bottom = 3.dp)) { act.checkUpdate() }
+        Updater.error?.let { Txt(it, Modifier.padding(top = 10.dp), color = LocalPaint.current.late) }
+    }
+    val crash = data.crash ?: return
+    val clipboard = LocalClipboardManager.current
+    Tile {
+        TileTitle("It crashed once")
+        Note(crash.lineSequence().take(3).joinToString("\n"), Modifier.padding(top = 6.dp, bottom = 12.dp), 14f)
+        Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Copy all of it", main = true) { clipboard.setText(AnnotatedString(crash)) }; PaintButton("Clear") { act.clearCrash() } }
     }
 }
 

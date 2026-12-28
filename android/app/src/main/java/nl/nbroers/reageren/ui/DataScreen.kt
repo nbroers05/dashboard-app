@@ -67,7 +67,7 @@ fun DataScreen(data: AppData, state: AppState, act: Actions) {
     // The first favourite with data; one whose file is still on its way goes first, so the chart doesn't jump
     val picked = s.metric ?: FAVOURITES.firstOrNull { id -> measure(id).let { m -> !(m.closed && closed) && file(m).let { f -> if (f == null) linked && s.asked[m.source] != true else series(m, f, Span.WEEK, today).total != null } } } ?: "steps"
 
-    Page("Data", sentence(s, today), if (LocalPaint.current.evening) Art.WATER else Art.SEA, scroll = scroll) {
+    Page("Data", sentence(s, today), if (LocalPaint.current.evening) Art.WATER else Art.SEA, menu = { SpaceButton(state) }, scroll = scroll) {
         if (!linked) Notice("Not linked", "Your data comes from your dashboard. Link this phone once.", "Link") { state.go(Screen.SETTINGS) }
         else if (data.store.archiveExpired) Notice("Link your dashboard again", "The link doesn't work any more, so nothing new comes in.", "Link") { state.go(Screen.SETTINGS) }
         Chart(data, state, measure(picked), file(measure(picked)), closed)

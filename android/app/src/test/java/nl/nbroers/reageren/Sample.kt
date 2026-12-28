@@ -55,4 +55,5 @@ class FakeActions(private val guests: Boolean = false) : Actions {
     override suspend fun saveCheckin(values: Map<String, Int>, note: String, prompt: Long?): Sent { log += "checkin ${values.toSortedMap()} $note $prompt"; return sent }
     override suspend fun mayChange() = may
     override suspend fun aggregate(group: String): Store.Group? { return groups[group]?.let { Store.Group(it, at("2026-12-18T15:00")) } }
+    override val shop = FakeShop(log)
 }
