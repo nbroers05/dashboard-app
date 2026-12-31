@@ -44,7 +44,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     var askPermission: (() -> Unit)? = null
     private var answer: CompletableDeferred<Unit>? = null
 
-    init { Store.load(app); Shop.load(app); if (Dash.linked(app)) Shop.schedule(app) }
+    init { Store.load(app); Shop.load(app); if (Dash.linked(app)) { Shop.schedule(app); Server.schedule(app) } }
 
     fun data(store: Store.State, shop: Shop.State) = AppData(
         now, store, events, calendar, weather,
@@ -105,10 +105,10 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     override suspend fun delete(e: Afspraak) = mayChange() && finish { withContext(Dispatchers.IO) { Agenda.delete(app, e) }.also { loadCalendar(); Widget.refresh(app) } }
 
     override suspend fun link(passphrase: String): String? = finish {
-        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); Shop.schedule(app); Shop.refresh(app); loadCheckins(); loadPhone() } }
+        withContext(Dispatchers.IO) { Dash.link(app, passphrase) }.also { if (Dash.linked(app)) { state.data.clear(); Store.load(app); Store.refresh(app); Widget.refresh(app); Shop.schedule(app); Server.schedule(app); Shop.refresh(app); loadCheckins(); loadPhone() } }
     }
     override fun unlink() {
-        appScope.launch { withContext(Dispatchers.IO) { Phone.forget(app); Dash.unlink(app); Shop.forget(app); Store.forget(app) }; phone = Phone.state(app); state.data.clear(); checkins = null; Widget.refresh(app) }
+        appScope.launch { withContext(Dispatchers.IO) { Phone.forget(app); Dash.unlink(app); Shop.forget(app); Server.forget(app); Store.forget(app) }; phone = Phone.state(app); state.data.clear(); checkins = null; Widget.refresh(app) }
     }
     override fun checkUpdate() { appScope.launch { Updater.check(app, force = true) } }
     override fun installUpdate() { appScope.launch { Updater.install(app) } }

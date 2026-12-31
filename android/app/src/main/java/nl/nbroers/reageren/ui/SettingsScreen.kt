@@ -2,12 +2,15 @@ package nl.nbroers.reageren.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import nl.nbroers.reageren.*
+import nl.nbroers.reageren.logic.ServerKind
 
 /** One page, with a part for every space. The gear opens the part of the space you are in. */
 @Composable
@@ -32,6 +35,7 @@ fun DashboardSettings(data: AppData, state: AppState, act: Actions) {
         if (!data.calendar) PaintButton("Allow", Modifier.padding(top = 12.dp, bottom = 3.dp), true) { act.askCalendar() }
     }
     PhoneUse(data, act)
+    if (data.store.linked) ServerMessages(act)
     Tile {
         TileTitle("Version ${data.version}")
         Note(when (Updater.state) {
@@ -47,6 +51,32 @@ fun DashboardSettings(data: AppData, state: AppState, act: Actions) {
         TileTitle("It crashed once")
         Note(crash.lineSequence().take(3).joinToString("\n"), Modifier.padding(top = 6.dp, bottom = 12.dp), 14f)
         Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(8.dp)) { PaintButton("Copy all of it", main = true) { clipboard.setText(AnnotatedString(crash)) }; PaintButton("Clear") { act.clearCrash() } }
+    }
+}
+
+@Composable
+private fun ServerMessages(act: Actions) = Tile {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(ServerKind.values().filter { Server.isOn(context, it) }.toSet()) }
+    TileTitle("Server messages")
+    Note("From your home server, looked at about every 15 minutes.", Modifier.padding(top = 6.dp, bottom = 4.dp))
+    ServerKind.values().forEach { kind ->
+        val isOn = kind in on
+        Line()
+        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Txt(kind.label, bold = true)
+                Note(kind.about)
+            }
+            PaintButton(if (isOn) "On" else "Off", Modifier.padding(bottom = 3.dp), isOn, label = "${kind.label}: ${if (isOn) "on" else "off"}", selected = isOn) {
+                Server.setOn(context, kind, !isOn)
+                on = if (isOn) on - kind else on + kind
+            }
+        }
+    }
+    if (on.isNotEmpty() && !act.shop.mayNotify()) {
+        Note("Notifications are off for Dashboard, so nothing shows yet.", Modifier.padding(top = 6.dp))
+        PaintButton("Allow notifications", Modifier.padding(top = 10.dp, bottom = 3.dp), true) { act.shop.notifySettings() }
     }
 }
 

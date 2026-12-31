@@ -63,6 +63,9 @@
         <!-- Looks every quarter of an hour whether the shop needs you -->
         <service android:name=".ShopJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Looks every quarter of an hour whether the home server has news (since 1.3.0) -->
+        <service android:name=".ServerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Hands the downloaded update to the installer (res/xml/file_paths.xml) -->
         <provider
             android:name="androidx.core.content.FileProvider"

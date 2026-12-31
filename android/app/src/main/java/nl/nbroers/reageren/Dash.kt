@@ -17,7 +17,7 @@ import javax.crypto.spec.PBEKeySpec
  * (sync.js): the password is PBKDF2-SHA256(passphrase, "dashboard-supabase-v1:<url>", 600,000 rounds), 32 bytes base64.
  * The passphrase itself is never stored; only that derived password, encrypted with a key of the device.
  * In it: the status the dashboard prepares for the phone (_phone.status), the AH wage (_phone.wage), the tasks
- * (todo.items), the Vinted shop (_vinted.state, _vinted.cmd.* and the photo folder vinted-inbox, see Shop.kt), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
+ * (todo.items), the home server (_server.status, see Server.kt), the Vinted shop (_vinted.state, _vinted.cmd.* and the photo folder vinted-inbox, see Shop.kt), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
  */
 object Dash {
     const val URL = "https://pakweewdaxaaxupdpfyu.supabase.co"
@@ -116,6 +116,11 @@ object Dash {
         val rows = JSONArray(rest(context, "GET", "dashboard_settings?select=value&key=eq.todo.items"))
         return if (rows.length() == 0) JSONArray() else rows.getJSONObject(0).optJSONArray("value") ?: JSONArray()
     }
+
+    /** How the home server is doing, written by the server bridge. null = it never reported. */
+    @Throws(IOException::class, NeedLogin::class)
+    fun serverStatus(context: Context): JSONObject? =
+        JSONArray(rest(context, "GET", "dashboard_settings?select=value&key=eq._server.status")).objects().firstOrNull()?.optJSONObject("value")
 
     // ---------- Writing ----------
     /** Check off a Canvas assignment (same table as the dashboard; newest wins). */

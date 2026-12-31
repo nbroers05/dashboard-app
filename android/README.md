@@ -10,6 +10,10 @@ The Dashboard app for the S24, in the Painted style (Jetpack Compose). It has tw
 - **AH pay** (from Today or Data): gross for this pay period first, then hours, how it adds up and every shift.
 - **Settings** (the gear): a part for Dashboard (link with the passphrase, calendar, phone use, version and the last crash) and a part for Vinted.
 
+## Server messages
+
+The server bridge on the home server writes the row `_server.status`. `ServerJob` reads it about every 15 minutes and tells each event once (`Server.kt`, `logic/ServerNews.kt`), in its own notification channel. Tapping it opens the app. The app only reads this row.
+
 ## Vinted
 
 The shop that Claude runs on the PC. The phone shows how it stands and sends commands; the PC picks them up within a minute, or later when it's off.
@@ -63,6 +67,7 @@ Tests use a made-up wage, shop and camera. Nothing personal goes into this publi
 
 | Version | What |
 |---|---|
+| 1.3.0 | **Server messages**: the app reads how your home server is doing (`_server.status`) and can notify about problems (on), new films, new episodes, tips and new series (off). The switches are in Settings, Dashboard. |
 | 1.2.0 | **Vinted moves in**: two spaces with a switcher top left, each with its own tabs. Vinted has Home, Stock, Money, the guided camera, notifications and a part in Settings, all in the Painted style and with the login the app already had. Replaces the separate Vinted Shop app. |
 | 1.1.0 | **Phone use**: after one switch in Settings the app collects screen time, time per app, pickups and the last use of the day from Android's own log (`Phone.kt`, `logic/Usage.kt`) and sends whole days to the private archive. Data shows them, with an estimate of sleep. Only totals go to the dashboard, never what happens in an app. |
 | 1.0.0 | **A new app**: Today, Planner, Data and AH pay in the Painted style, a widget and a new icon. Works without a connection and sends later. Moves and deletes your own appointments. AH pay follows the real pay periods (4 or 5 weeks). Gone: Reply, Media, the mini player, habits and Memory Lane. |

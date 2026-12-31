@@ -2,6 +2,10 @@
 
 The phone app has its own list in [android/README.md](android/README.md). Below: its newest version in short, then the Windows app, retired on 19-11-2026.
 
+## Phone app 1.3.0 (31 Dec 2026)
+
+- Messages from the home server: problems (on), new films, new episodes, tips and new series (off). Switches in Settings, Dashboard. Not released yet: it is on a branch.
+
 ## Phone app 1.2.0 (28 Dec 2026)
 
 - Two spaces, Dashboard and Vinted, with a switcher top left and their own tabs. The app opens on the one you used last.
