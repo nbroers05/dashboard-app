@@ -1,6 +1,6 @@
 # Phone app (Android)
 
-The Dashboard app for the S24, in the Painted style (Jetpack Compose). It has two **spaces**, Dashboard and Vinted, each with its own tabs at the bottom. The button top left switches between them and shows one line about each. The app opens on the space you used last.
+The Dashboard app for the S24, in the Painted style (Jetpack Compose). It has three **spaces**, Dashboard, Vinted and Anime, each with its own tabs at the bottom. The button top left switches between them and shows one line about each. The app opens on the space you used last.
 
 ## Dashboard
 
@@ -27,6 +27,21 @@ The shop that Claude runs on the PC. The phone shows how it stands and sends com
 The phone looks every 15 minutes or so (`ShopJob`) and notifies about something to ship, a purchase to approve or a finished run. Tapping it opens that to-do. Android asks for the camera the first time you shoot an item, and for notifications the first time you open Vinted.
 
 The **widget** shows what comes next, the first two tasks and New task. It refreshes every half hour.
+
+## Anime
+
+The anime app on the home server, native. The server keeps the list; the phone shows it and sends changes (`AnimeHome.kt`, `logic/Anime.kt`, `ui/AnimeScreens.kt`).
+
+- **Week**: what comes out per day with a countdown, and what's waiting for you.
+- **List**: your list by status, search (also all of AniList), +1, score.
+- **Season**: follow titles and switch downloading on or off.
+- **More**: missing episodes, watch order, what Jellyfin counted, what's still on the disk.
+- A page per title: status, episodes, score, notes, download, watch order, "Should I start this?".
+- **Settings, Anime**: the server addresses, copy from MyAnimeList, download your list.
+
+The phone tries `http://192.168.2.211:8585` (home), then `http://server:8585` (Tailscale); plain http is only allowed to these two (`res/xml/network.xml`). Away from both it shows the last fetched list, and changes wait on the phone. Sending starts from the newest list: only the changed field goes, and a +1 never lowers the count. Messages about new episodes come from Server messages.
+
+Not on the phone: import of a MyAnimeList export file (use the web page), and the extras of the web page (the ship, the piano sounds, the congratulation screen, "ten years later").
 
 ## Where it comes from
 
@@ -67,6 +82,7 @@ Tests use a made-up wage, shop and camera. Nothing personal goes into this publi
 
 | Version | What |
 |---|---|
+| 1.4.0 | **Anime moves in**: a third space with the anime app of the home server: Week, List, Season, More and a page per title. Works without the server and sends later. |
 | 1.3.0 | **Server messages**: the app reads how your home server is doing (`_server.status`) and can notify about problems (on), new films, new episodes, tips and new series (off). The switches are in Settings, Dashboard. |
 | 1.2.0 | **Vinted moves in**: two spaces with a switcher top left, each with its own tabs. Vinted has Home, Stock, Money, the guided camera, notifications and a part in Settings, all in the Painted style and with the login the app already had. Replaces the separate Vinted Shop app. |
 | 1.1.0 | **Phone use**: after one switch in Settings the app collects screen time, time per app, pickups and the last use of the day from Android's own log (`Phone.kt`, `logic/Usage.kt`) and sends whole days to the private archive. Data shows them, with an estimate of sleep. Only totals go to the dashboard, never what happens in an app. |

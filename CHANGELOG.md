@@ -2,6 +2,12 @@
 
 The phone app has its own list in [android/README.md](android/README.md). Below: its newest version in short, then the Windows app, retired on 19-11-2026.
 
+## Phone app 1.4.0 (1 Jan 2027)
+
+- A third space, Anime: the anime app of the home server, native. Week (with countdowns), List (search, +1, status, score), Season (follow and download), a page per title and More (missing episodes, watch order, Jellyfin, disk).
+- Without the server the last fetched list stays, and changes wait and are sent later. A waiting +1 never lowers the count.
+- Plain http is only allowed to the two addresses of the home server. Not released yet: it is on a branch.
+
 ## Phone app 1.3.0 (31 Dec 2026)
 
 - Messages from the home server: problems (on), new films, new episodes, tips and new series (off). Switches in Settings, Dashboard. Not released yet: it is on a branch.

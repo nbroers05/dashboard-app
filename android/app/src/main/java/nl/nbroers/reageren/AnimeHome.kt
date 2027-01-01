@@ -41,14 +41,20 @@ class HomeRemote(private val addresses: () -> List<String>) : AnimeRemote {
         throw IOException("The server can't be reached.")
     }
 
-    override fun get(path: String): HttpResult = if (path == "api/version") { val a = find(); call("GET", "$a/$path", null) } else call("GET", "${base ?: find()}/$path", null)
-    override fun post(path: String, body: JSONObject) = call("POST", "${base ?: find()}/$path", body.toString())
+    override fun get(path: String): HttpResult {
+        if (path == "api/version") return call("GET", "${find()}/$path", null)
+        val used = base ?: find()
+        // The phone may have left home since: look once for the other address
+        return try { call("GET", "$used/$path", null) } catch (e: IOException) { call("GET", "${find()}/$path", null) }
+    }
+    // Never sent twice: a POST that fails may have arrived
+    override fun post(path: String, body: JSONObject): HttpResult = try { call("POST", "${base ?: find()}/$path", body.toString()) } catch (e: IOException) { base = null; throw e }
 
     private fun call(method: String, url: String, body: String?, wait: Int = 8000): HttpResult {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.requestMethod = method
-            c.connectTimeout = wait
+            c.connectTimeout = minOf(wait, 4000)
             // Some answers wait for AniList or Radarr on the server
             c.readTimeout = if (wait < 8000) wait else 60000
             c.instanceFollowRedirects = false
@@ -128,8 +134,7 @@ class AnimeBox(private val dir: File, private val remote: AnimeRemote, private v
         return {
             synchronized(this) {
                 if (edits.any { it.uid == e.uid } && inFlight != e.uid) edits = edits.filter { it.uid != e.uid } + replaced
-                else edits = edits + if (old == null) Edit(++uid, id, Edit.Kind.REMOVE) else
-                    Edit(++uid, id, Edit.Kind.RESTORE, before(old), expect = state.value.mine[id]?.ep)
+                else edits = edits + if (old == null) Edit(++uid, id, Edit.Kind.REMOVE) else restoreEdit(++uid, id, old, patch, today())
                 saveEdits(); publish()
             }
         }
@@ -145,12 +150,11 @@ class AnimeBox(private val dir: File, private val remote: AnimeRemote, private v
             synchronized(this) {
                 if (edits.any { it.uid == e.uid } && inFlight != e.uid) edits = edits.filter { it.uid != e.uid } + waiting
                 // Already gone on the server: it keeps what was removed
-                else edits = edits + Edit(++uid, id, Edit.Kind.SET, JSONObject().put("status", old.optString("status")), listed = false, show = old).also { undelete += it.uid }
+                else edits = edits + Edit(++uid, id, Edit.Kind.BACK, listed = false, show = old)
                 saveEdits(); publish()
             }
         }
     }
-    private val undelete = HashSet<Long>()
 
     // ---------- Sending and fetching ----------
     /** Sends what waits and fetches the list when it changed. false = the server isn't reachable. */
@@ -180,7 +184,7 @@ class AnimeBox(private val dir: File, private val remote: AnimeRemote, private v
             if (e.id in blocked) continue
             synchronized(this) { if (edits.none { it.uid == e.uid }) null else { inFlight = e.uid; e } } ?: continue
             val server = known.orEmpty().firstOrNull { it.optInt("id") == e.id }
-            val call = if (e.uid in undelete) "api/undelete" to JSONObject().put("id", e.id) else request(e, server)
+            val call = request(e, server)
             if (call != null) {
                 val r = remote.post(call.first, call.second)
                 if (r.code == 200) {
@@ -198,7 +202,7 @@ class AnimeBox(private val dir: File, private val remote: AnimeRemote, private v
                     if (!film && r.code !in listOf(400, 404, 409, 415)) { blocked += e.id; inFlight = 0; continue }
                 }
             }
-            synchronized(this) { edits = edits.filter { it.uid != e.uid }; undelete -= e.uid; inFlight = 0; saveEdits(); saveList(); publish() }
+            synchronized(this) { edits = edits.filter { it.uid != e.uid }; inFlight = 0; saveEdits(); saveList(); publish() }
         }
     }
 

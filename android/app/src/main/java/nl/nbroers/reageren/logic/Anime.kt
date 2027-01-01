@@ -180,10 +180,10 @@ fun judges(a: Anime, all: Collection<Anime>, bar: Double, maxHours: Double): Lis
 // ---------- Changes ----------
 /**
  * A change that still has to reach the server. UP: an episode was counted, never lowers. SET: exactly the fields
- * that were changed. REMOVE: off the list. RESTORE: undo, only while the episode is still [expect].
+ * that were changed. REMOVE: off the list. BACK: undo of a removal that was already sent. RESTORE: undo of a change.
  */
 data class Edit(val uid: Long, val id: Int, val kind: Kind, val patch: JSONObject = JSONObject(), val expect: Int? = null, val listed: Boolean = true, val show: JSONObject? = null) {
-    enum class Kind { UP, SET, REMOVE, RESTORE }
+    enum class Kind { UP, SET, REMOVE, BACK, RESTORE }
     fun toJson(): JSONObject = JSONObject().put("uid", uid).put("id", id).put("kind", kind.name).put("patch", patch).put("expect", expect ?: JSONObject.NULL).put("listed", listed).put("show", show ?: JSONObject.NULL)
     companion object {
         fun from(j: JSONObject): Edit? = runCatching {
@@ -197,6 +197,16 @@ private val RESTORABLE = listOf("status", "ep", "score", "sonarr", "rewatch", "n
 
 /** The values to put back when you undo a change of [entry]. */
 fun before(entry: JSONObject): JSONObject = JSONObject().apply { RESTORABLE.forEach { put(it, entry.opt(it) ?: JSONObject.NULL) }; put("manual", entry.number("manual") ?: 0); put("notes", entry.text("notes")); put("sonarr", entry.optBoolean("sonarr")); put("rewatch", entry.optBoolean("rewatch")) }
+
+/** Puts back what [patch] changed on [old], and nothing else, so an undo leaves the rest of the server's title alone. */
+fun restoreEdit(uid: Long, id: Int, old: JSONObject, patch: JSONObject, today: LocalDate): Edit {
+    val new = changed(old, patch, today)
+    val was = before(old)
+    val now = before(new)
+    val values = JSONObject().apply { RESTORABLE.filter { patch.has(it) || was.get(it).toString() != now.get(it).toString() }.forEach { put(it, was.get(it)) } }
+    // The episode only goes back while it still is what this change made of it
+    return Edit(uid, id, Edit.Kind.RESTORE, values, expect = if (values.has("ep")) new.optInt("ep") else null)
+}
 
 /** The same rules as change() in app.py, so the phone shows at once what the server will make of it. */
 fun changed(entry: JSONObject, patch: JSONObject, today: LocalDate, exact: Boolean = false): JSONObject {
@@ -231,8 +241,10 @@ fun applyEdits(list: List<JSONObject>, edits: List<Edit>, now: Long, today: Loca
     if (edits.isEmpty()) return list
     val byId = LinkedHashMap<Int, JSONObject>().apply { list.forEach { put(it.optInt("id"), it) } }
     for (x in edits) {
+        if (x.kind == Edit.Kind.BACK) { x.show?.let { byId[x.id] = it }; continue }
         val e = byId[x.id] ?: x.show?.takeIf { !x.listed }?.let { newEntry(it, now) } ?: continue
         when (x.kind) {
+            Edit.Kind.BACK -> {}
             Edit.Kind.REMOVE -> byId.remove(x.id)
             Edit.Kind.UP -> byId[x.id] = if (x.patch.optInt("ep") > e.optInt("ep")) changed(e, x.patch, today).put("updated", now / 1000) else e
             Edit.Kind.SET -> byId[x.id] = changed(e, x.patch, today).put("updated", now / 1000)
@@ -251,6 +263,7 @@ fun request(x: Edit, server: JSONObject?): Pair<String, JSONObject>? {
         Edit.Kind.REMOVE -> "api/delete" to JSONObject().put("id", x.id)
         Edit.Kind.UP -> if (server != null && server.optInt("ep") >= x.patch.optInt("ep")) null else entry(x.patch)
         Edit.Kind.SET -> entry(x.patch)
+        Edit.Kind.BACK -> if (server != null) null else "api/undelete" to JSONObject().put("id", x.id)
         Edit.Kind.RESTORE -> if (x.expect != null && server!!.optInt("ep") != x.expect) null else "api/entry" to JSONObject().put("id", x.id).put("patch", x.patch).put("undo", true)
     }
 }

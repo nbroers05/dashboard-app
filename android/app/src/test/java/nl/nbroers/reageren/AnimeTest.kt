@@ -131,9 +131,13 @@ class AnimeLogicTest {
         assertEquals("api/entry", path); assertEquals("""{"score":8}""", body.getJSONObject("patch").toString())
     }
     @Test fun undoLeavesANewerCountAlone() {
-        val restore = Edit(1, 2, Edit.Kind.RESTORE, before(AnimeSample.entry(AnimeSample.ramparts, ep = 10)), expect = 11)
+        val restore = restoreEdit(1, 2, AnimeSample.entry(AnimeSample.ramparts, ep = 10), JSONObject().put("ep", 11), d("2026-12-18"))
         assertNotNull(request(restore, AnimeSample.entry(AnimeSample.ramparts, ep = 11)))
         assertNull(request(restore, AnimeSample.entry(AnimeSample.ramparts, ep = 13)))
+    }
+    @Test fun undoOnlyPutsBackWhatChanged() {
+        val score = restoreEdit(1, 2, AnimeSample.entry(AnimeSample.ramparts, ep = 10), JSONObject().put("score", 8), d("2026-12-18"))
+        assertEquals("""{"score":0}""", score.patch.toString()); assertNull(score.expect)
     }
     @Test fun judgesAndSync() {
         val all = AnimeSample.library().map { Anime(it) }
@@ -195,6 +199,18 @@ class AnimeQueueTest {
         server.during = { server.during = null; undo() }
         b.sync(); b.sync()
         assertEquals(10, server.entry(2).getInt("ep")); assertEquals(0, b.state.value.waiting)
+    }
+    @Test fun undoOfAnEpisodeTheServerAlreadyPassed() {
+        val b = box(); b.sync()
+        server.list = server.list.map { if (it.getInt("id") == 2) JSONObject(it.toString()).put("ep", 15) else it }
+        val undo = plus(b, 2); b.sync(); assertEquals(15, ep(b, 2)); undo(); b.sync()
+        assertEquals("what Jellyfin counted stays", 15, server.entry(2).getInt("ep"))
+    }
+    @Test fun undoOfASentRemoval() {
+        val b = box(); b.sync(); val undo = b.remove(2); b.sync()
+        server.reachable = false; undo(); assertNotNull(b.state.value.mine[2])
+        server.reachable = true; server.refuse = 502 to "x"; b.sync()
+        assertEquals("api/undelete {\"id\":2}", server.posts.last())
     }
     @Test fun addAndRemove() {
         val b = box(); b.sync(); server.reachable = false

@@ -45,7 +45,7 @@ class AnimeScreenTest : AnimeBase() {
         show("anime-season", go = Screen.ANIME_SEASON); assertTrue(sees("Autumn 2026 is on right now.")); assertTrue(sees("Quiet Orbit"))
         rule.onNodeWithContentDescription("Download Quiet Orbit: off").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals("""anime 9 {"sonarr":true}""", sent().single())
-        tap("Status of Quiet Orbit: not in my list"); snap("anime-status"); tap("Watching")
+        tap("Status of Quiet Orbit: not in my list"); snap("anime-status"); rule.onNode(hasText("Watching") and isSelectable()).performScrollTo().performClick(); rule.waitForIdle()
         assertEquals("""anime 9 {"status":"watching","sonarr":true}""", sent().last())
     }
     @Test fun detail() {
