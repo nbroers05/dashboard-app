@@ -13,8 +13,8 @@ android {
         applicationId = "nl.nbroers.reageren"
         minSdk = 29
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.3.0"
+        versionCode = 15
+        versionName = "1.4.0"
     }
 
     // The key is only stored as a secret on GitHub. Always the same key, otherwise a new version can't be installed over the old one.

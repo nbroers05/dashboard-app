@@ -23,7 +23,7 @@ import java.time.LocalDate
 data class AppData(
     val now: Long, val store: Store.State = Store.State(), val events: List<Afspraak> = emptyList(), val calendar: Boolean = true,
     val weather: Weer? = null, val checkins: Int? = null, val update: String? = null, val version: String = "", val crash: String? = null,
-    val phone: Phone.State = Phone.State(), val shop: Shop.State = Shop.State(),
+    val phone: Phone.State = Phone.State(), val shop: Shop.State = Shop.State(), val anime: AnimeState = AnimeState(),
 ) {
     val today: LocalDate get() = now.day()
     val shared: Shared? get() = store.shared
@@ -53,12 +53,13 @@ interface Actions {
     /** Asks for the calendar if needed. false = not allowed. */
     suspend fun mayChange(): Boolean
     val shop: ShopActions
+    val anime: AnimeActions
 }
 /** LATER: waits for a connection. LINK: waits until the phone is linked again. */
 enum class Sent { YES, LATER, LINK }
 
 /** The tabs of every space (see Spaces.kt), and the pages behind them. */
-enum class Screen { TODAY, PLANNER, DATA, SHOP, STOCK, MONEY, PAY, SETTINGS }
+enum class Screen { TODAY, PLANNER, DATA, SHOP, STOCK, MONEY, ANIME_WEEK, ANIME_LIST, ANIME_SEASON, ANIME_MORE, ANIME_SHOW, PAY, SETTINGS }
 
 /** Where a link from a notification or the widget goes. */
 sealed interface Link {
@@ -92,6 +93,7 @@ class AppState(today: LocalDate, start: Space = SPACES.first(), private val reme
     /** Which part of Settings you see. */
     var section by mutableStateOf(start)
     val shop = ShopUi()
+    val anime = AnimeUi(today)
     var draft by mutableStateOf("")
     var message by mutableStateOf(""); private set
     var undo by mutableStateOf<(() -> Unit)?>(null); private set
@@ -117,7 +119,14 @@ class AppState(today: LocalDate, start: Space = SPACES.first(), private val reme
         spaceOf(to)?.let { if (it != space) { space = it; remember(it) } }
         screen = to; draft = ""; switching = false; shop.flow = null; shop.item = null; shop.focus = null; say("")
     }
-    fun back() = go(if (spaceOf(screen) == null) from else space.home)
+    fun back() {
+        if (screen == Screen.ANIME_SHOW && anime.shows.size > 1) { anime.shows = anime.shows.dropLast(1); return }
+        go(if (spaceOf(screen) == null) from else space.home)
+    }
+    /** The page of one anime; another one opened from there goes on top. */
+    fun openAnime(id: Int) {
+        if (screen != Screen.ANIME_SHOW) { go(Screen.ANIME_SHOW); anime.shows = listOf(id) } else anime.shows = anime.shows.filter { it != id } + id
+    }
     fun say(text: String, undo: (() -> Unit)? = null) { message = text; this.undo = undo }
     fun deleteLater(key: String, run: () -> Unit) {
         finish()
@@ -137,6 +146,7 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
     LaunchedEffect(data.today) { if (state.day == known) state.day = data.today; known = data.today }
     // The line of the shop is fresh when you look at it
     LaunchedEffect(state.space, state.switching) { if (state.switching || state.space.id == "vinted") act.shop.refresh() }
+    LaunchedEffect(state.space, state.switching) { if (state.switching || state.space.id == "anime") act.anime.sync() }
     LaunchedEffect(state.space, data.store.linked) { if (state.space.id == "vinted" && data.store.linked) act.shop.askNotifyOnce() }
     LaunchedEffect(state.message) { if (state.message.isNotEmpty()) { delay(6000); state.finish(); state.say("") } }
     BackHandler(state.screen != state.space.home) { state.back() }
@@ -151,6 +161,7 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
                         when (val screen = state.screen) {
                             Screen.PAY -> PayScreen(shown) { state.back() }
                             Screen.SETTINGS -> SettingsScreen(shown, state, act)
+                            Screen.ANIME_SHOW -> AnimeShowScreen(shown, state, act)
                             else -> state.space.tabs.first { it.screen == screen }.content(shown, state, act)
                         }
                     }
@@ -165,6 +176,7 @@ fun DashboardApp(data: AppData, state: AppState, act: Actions, scope: CoroutineS
             }
             state.open?.let { item -> BackHandler { state.open = null }; AppointmentSheet(item, data, state, act, scope) }
             state.shop.item?.let { id -> data.shop.shop?.items?.firstOrNull { it.id == id } }?.let { item -> BackHandler { state.shop.item = null }; ItemSheet(item, data, state, act) }
+            state.anime.picker?.let { BackHandler { state.anime.picker = null }; PickerSheet(it, state) }
             if (state.checkin) { BackHandler { state.checkin = false }; CheckinSheet(state, act, scope) }
             if (state.switching) { BackHandler { state.switching = false }; Switcher(data, state) }
         }

@@ -56,4 +56,5 @@ class FakeActions(private val guests: Boolean = false) : Actions {
     override suspend fun mayChange() = may
     override suspend fun aggregate(group: String): Store.Group? { return groups[group]?.let { Store.Group(it, at("2026-12-18T15:00")) } }
     override val shop = FakeShop(log)
+    override val anime = FakeAnime(log)
 }

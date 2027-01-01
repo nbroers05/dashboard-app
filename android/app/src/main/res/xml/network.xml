@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http only for the home server: at home and over Tailscale. Everything else stays https. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.2.211</domain>
+        <domain includeSubdomains="false">server</domain>
+    </domain-config>
+</network-security-config>

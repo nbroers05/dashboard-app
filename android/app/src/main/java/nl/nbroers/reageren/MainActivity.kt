@@ -40,16 +40,17 @@ class AppModel(private val app: Application) : AndroidViewModel(app), Actions {
     private val version = Updater.installed(app)
     val state = AppState(now.day(), spaceNamed(Prefs(app).get(SPACE))) { Prefs(app).put(SPACE, it.id) }
     override val shop = PhoneShop(app)
+    override val anime = PhoneAnime(app)
     /** Asks Android for the calendar; the activity fills it in. */
     var askPermission: (() -> Unit)? = null
     private var answer: CompletableDeferred<Unit>? = null
 
     init { Store.load(app); Shop.load(app); if (Dash.linked(app)) { Shop.schedule(app); Server.schedule(app) } }
 
-    fun data(store: Store.State, shop: Shop.State) = AppData(
+    fun data(store: Store.State, shop: Shop.State, anime: AnimeState) = AppData(
         now, store, events, calendar, weather,
         (checkins.takeIf { checkinsOn == now.day() } ?: 0).coerceAtLeast(store.shared?.checkins(now.day()) ?: 0).takeIf { store.linked },
-        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash, phone, shop,
+        Updater.release?.version?.takeIf { Updater.state == "available" || Updater.state == "downloading" }, version, crash, phone, shop, anime,
     )
 
     fun tick() { now = System.currentTimeMillis() }
@@ -149,7 +150,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val store by Store.state.collectAsState()
             val shop by Shop.state.collectAsState()
-            val data = model.data(store, shop)
+            val anime by remember { AnimeHome.box(applicationContext).state }.collectAsState()
+            val data = model.data(store, shop, anime)
             // Dark icons at the top only on the light morning painting; the bar at the bottom is always dark
             val light = data.part == Part.MORNING && model.state.screen == Screen.TODAY && !model.state.checkin && !model.state.switching && model.state.shop.flow == null
             SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = false } }
@@ -178,6 +180,8 @@ class MainActivity : ComponentActivity() {
         launch { every(600_000) { model.loadPhone() } }
         // The shop: often while you look at it, else only for the line in the list with spaces
         launch { every(15_000) { Shop.refresh(app, if (model.state.space.id == "vinted") 0 else 120_000) } }
+        // The anime list: while you look at it, and as long as something waits to be sent
+        launch { every(30_000) { if (model.state.space.id == "anime" || AnimeHome.box(app).state.value.waiting > 0) AnimeHome.sync(app) } }
         launch { Updater.check(app) }
         try { awaitCancellation() } finally { contentResolver.unregisterContentObserver(watcher) }
     }

@@ -27,6 +27,12 @@ val SPACES = listOf(
         Tab(Screen.STOCK, "Stock", Icons.STOCK) { d, s, a -> StockScreen(d, s, a) },
         Tab(Screen.MONEY, "Money", Icons.MONEY) { d, s, a -> MoneyScreen(d, s, a) },
     ), { d -> if (!d.store.linked) "Not linked yet" else d.shop.shop?.let { shipWords(it.toShip) } ?: "Nothing from the PC yet" }, { d, s, a -> ShopSettings(d, s, a) }),
+    Space("anime", "Anime", listOf(
+        Tab(Screen.ANIME_WEEK, "Week", Icons.PLANNER) { d, s, a -> AnimeWeekScreen(d, s, a) },
+        Tab(Screen.ANIME_LIST, "List", Icons.LIST) { d, s, a -> AnimeListScreen(d, s, a) },
+        Tab(Screen.ANIME_SEASON, "Season", Icons.SEASON) { d, s, a -> AnimeSeasonScreen(d, s, a) },
+        Tab(Screen.ANIME_MORE, "More", Icons.MORE) { d, s, a -> AnimeMoreScreen(d, s, a) },
+    ), { d -> animeLine(d.anime, d.now) }, { d, s, a -> AnimeSettings(d, s, a) }),
 )
 
 /** null = a page behind the tabs, like Settings. */

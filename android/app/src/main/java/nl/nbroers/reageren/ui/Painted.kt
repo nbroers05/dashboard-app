@@ -173,6 +173,9 @@ object Icons {
     const val HANGER = "M9.5 7.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.4M12 11.2L3.5 17.5v1.5h17v-1.5z"
     const val STOCK = "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"
     const val MONEY = "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 0 1 0-17zM15.5 8.6a4.4 4.4 0 1 0 0 6.8M7 10.8h5.5M7 13.2h5.5"
+    const val LIST = "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"
+    const val SEASON = "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"
+    const val MORE = "M5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2z"
     const val RIGHT = "M9 6l6 6-6 6"; const val LEFT = "M15 6l-6 6 6 6"; const val DOWN = "M6 9l6 6 6-6"; const val UP = "M6 15l6-6 6 6"
     const val GEAR = "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.4 7.4 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
     const val CHECK = "M5.5 12.5l4.3 4.3 8.7-9"
@@ -335,14 +338,20 @@ fun DockArea(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun Dock(tabs: List<Pair<String, String>>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPaint.current
+    // With more than three, the name goes under the icon
+    val stacked = tabs.size > 3
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
         tabs.forEachIndexed { i, (name, icon) ->
             val on = i == selected
-            Row(Modifier.weight(1f).fillMaxHeight().selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(i) }
-                .drawBehind { if (on) { boxShadow(10.dp, 2.dp, 5.dp, Color.Black); plate(10.dp, paintBrush(p), null, Color(0x66FFFFFF)) } }
-                .heightIn(min = 48.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            val inside = @Composable {
                 PathIcon(icon, p.onDock, stroke = 2.2f)
-                Txt(name, bold = true, color = p.onDock, maxLines = 1)
+                Txt(name, bold = true, size = if (stacked) 14f else 16f, color = p.onDock, maxLines = 1)
+            }
+            Box(Modifier.weight(1f).fillMaxHeight().selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(i) }
+                .drawBehind { if (on) { boxShadow(10.dp, 2.dp, 5.dp, Color.Black); plate(10.dp, paintBrush(p), null, Color(0x66FFFFFF)) } }
+                .heightIn(min = 48.dp), Alignment.Center) {
+                if (stacked) Column(Modifier.padding(vertical = 5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) { inside() }
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { inside() }
             }
         }
     }
