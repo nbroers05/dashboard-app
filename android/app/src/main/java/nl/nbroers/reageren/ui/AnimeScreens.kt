@@ -541,11 +541,12 @@ fun AnimeMoreScreen(data: AppData, state: AppState, act: Actions) {
                 TileTitle("Still on the disk")
                 val rows = body.list("rows")
                 Note(if (rows.isEmpty()) "Nothing that you finished or dropped is still on the server." else "${"%.1f".format(Locale.US, body.optDouble("gb", 0.0))} GB of things you finished or dropped. Remove it in Sonarr or Radarr.", Modifier.padding(top = 4.dp, bottom = 8.dp))
+                body.optString("note").takeIf { it.isNotEmpty() && !body.isNull("note") }?.let { Note(it, Modifier.padding(bottom = 8.dp)) }
                 rows.forEach { r ->
                     val host = data.anime.address?.let { runCatching { java.net.URI(it).host }.getOrNull() }
                     val url = if (host != null && r.optInt("port") > 0) "http://$host:${r.optInt("port")}${r.optString("path")}" else null
                     val other = r.list("other").joinToString(", ") { it.optString("title") }
-                    PartRow(r.optString("name"), "${"%.1f".format(Locale.US, r.optDouble("gb", 0.0))} GB, ${r.optInt("files")} files. Open in ${r.optString("app").replaceFirstChar { it.uppercase() }}." + if (other.isNotEmpty()) " Also holds: $other." else "",
+                    PartRow(r.optString("name"), "${"%.1f".format(Locale.US, r.optDouble("gb", 0.0))} GB. Open in ${r.optString("app").replaceFirstChar { it.uppercase() }}." + (if (other.isNotEmpty()) " Also holds: $other." else "") + (if (r.optBoolean("unsure")) " The size is of the whole series." else ""),
                         url?.let { u -> { act.anime.open(u) } })
                 }
             }
