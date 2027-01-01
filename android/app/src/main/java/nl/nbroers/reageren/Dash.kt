@@ -17,7 +17,7 @@ import javax.crypto.spec.PBEKeySpec
  * (sync.js): the password is PBKDF2-SHA256(passphrase, "dashboard-supabase-v1:<url>", 600,000 rounds), 32 bytes base64.
  * The passphrase itself is never stored; only that derived password, encrypted with a key of the device.
  * In it: the status the dashboard prepares for the phone (_phone.status), the AH wage (_phone.wage), the tasks
- * (todo.items), the home server (_server.status, see Server.kt), the Vinted shop (_vinted.state, _vinted.cmd.* and the photo folder vinted-inbox, see Shop.kt), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
+ * (todo.items), the home server (_server.status, see Server.kt; _server.canvas, the same Canvas list read by the server), the Vinted shop (_vinted.state, _vinted.cmd.* and the photo folder vinted-inbox, see Shop.kt), the exams (exams.list) and the Canvas check marks (dashboard_canvas_done). Store.kt keeps copies of it.
  */
 object Dash {
     const val URL = "https://pakweewdaxaaxupdpfyu.supabase.co"
@@ -103,11 +103,11 @@ object Dash {
     @Throws(IOException::class, NeedLogin::class)
     fun read(context: Context): JSONObject? {
         if (!linked(context)) return null
-        val rows = JSONArray(rest(context, "GET", "dashboard_settings?select=key,value&key=in.(%22_phone.status%22,%22_phone.wage%22,%22todo.items%22,%22exams.list%22)")).objects()
+        val rows = JSONArray(rest(context, "GET", "dashboard_settings?select=key,value&key=in.(%22_phone.status%22,%22_phone.wage%22,%22todo.items%22,%22exams.list%22,%22_server.canvas%22)")).objects()
         val done = JSONArray(rest(context, "GET", "dashboard_canvas_done?select=item_id,done&done=eq.true")).objects()
         fun value(key: String) = rows.firstOrNull { it.optString("key") == key }?.opt("value")
         return JSONObject().put("status", value("_phone.status")).put("wage", value("_phone.wage")).put("todo", value("todo.items") ?: JSONArray())
-            .put("exams", value("exams.list")).put("canvasDone", JSONArray(done.map { it.getString("item_id") }))
+            .put("serverCanvas", value("_server.canvas")).put("exams", value("exams.list")).put("canvasDone", JSONArray(done.map { it.getString("item_id") }))
     }
 
     /** Only the tasks, for the live view (asked every few seconds while the app is on screen). */
@@ -186,11 +186,15 @@ class Shared(val raw: JSONObject) {
     data class Exam(val id: String, val course: String, val at: Long)
 
     val tasks: List<JSONObject> = raw.optJSONArray("todo").objects()
-    val canvas: List<Canvas> = raw.optJSONObject("status")?.optJSONObject("canvas")?.optJSONArray("items").objects()
+    val canvas: List<Canvas> = newest(raw.optJSONObject("status")?.optJSONObject("canvas"), raw.optJSONObject("serverCanvas"))?.optJSONArray("items").objects()
         .map { Canvas(it.optString("id"), it.optString("title"), it.optString("course"), it.optLong("due"), it.optBoolean("allDay")) }
     val canvasDone: Set<String> = raw.optJSONArray("canvasDone")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
     val exams: List<Exam> = raw.optJSONArray("exams").objects().map { Exam(it.optString("id"), it.optString("course"), it.optLong("at")) }
     val wage: Wage? = raw.optJSONObject("wage")?.let { Wage(it) }?.takeIf { it.hourly > 0 }
+
+    /** Canvas comes from the dashboard (only while the PC is on) and from the home server: the one read last wins. */
+    private fun newest(pc: JSONObject?, server: JSONObject?): JSONObject? =
+        if (server?.optJSONArray("items") != null && (pc == null || server.optLong("at") > pc.optLong("at"))) server else pc
 
     /** How many check-ins the dashboard counted that day. */
     fun checkins(day: LocalDate): Int = raw.optJSONObject("status")?.optJSONObject("checkin")?.let { if (it.optString("day") == day.toString()) it.optInt("count") else 0 } ?: 0

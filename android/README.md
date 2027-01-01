@@ -46,7 +46,7 @@ Not on the phone: import of a MyAnimeList export file (use the web page), and th
 ## Where it comes from
 
 - Calendar: the phone itself. Weather: Open-Meteo and Buienradar.
-- Tasks, Canvas, exams and the wage: the dashboard's Supabase (`todo.items`, `_phone.status`, `exams.list`, `_phone.wage`). The PC prepares Canvas, so that lags behind while the PC is off.
+- Tasks, Canvas, exams and the wage: the dashboard's Supabase (`todo.items`, `_phone.status`, `_server.canvas`, `exams.list`, `_phone.wage`). The PC and the home server both prepare Canvas; the app takes the one read last, so it stays up to date while the PC is off.
 - Vinted: the same Supabase and login. The PC writes `_vinted.state`; the phone writes `_vinted.cmd.*` and puts photos in the bucket `vinted-inbox`. The PC side is `helper/shop.py` in the dashboard.
 - Measurements and check-ins: the private archive, with the token from the login bundle.
 - The passphrase is never stored. What the app does store is locked with a key of the phone.
@@ -82,6 +82,7 @@ Tests use a made-up wage, shop and camera. Nothing personal goes into this publi
 
 | Version | What |
 |---|---|
+| 1.4.1 | **Canvas without the PC**: the home server reads the calendar too (`_server.canvas`); the app takes the newest of the two lists. |
 | 1.4.0 | **Anime moves in**: a third space with the anime app of the home server: Week, List, Season, More and a page per title. Works without the server and sends later. |
 | 1.3.0 | **Server messages**: the app reads how your home server is doing (`_server.status`) and can notify about problems (on), new films, new episodes, tips and new series (off). The switches are in Settings, Dashboard. |
 | 1.2.0 | **Vinted moves in**: two spaces with a switcher top left, each with its own tabs. Vinted has Home, Stock, Money, the guided camera, notifications and a part in Settings, all in the Painted style and with the login the app already had. Replaces the separate Vinted Shop app. |

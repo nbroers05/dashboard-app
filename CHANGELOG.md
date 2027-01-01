@@ -2,6 +2,10 @@
 
 The phone app has its own list in [android/README.md](android/README.md). Below: its newest version in short, then the Windows app, retired on 19-11-2026.
 
+## Phone app 1.4.1 (1 Jan 2027)
+
+- Canvas deadlines stay up to date while the PC is off: the home server reads the calendar every 15 minutes (`_server.canvas`) and the app takes the newest of that list and the dashboard's.
+
 ## Phone app 1.4.0 (1 Jan 2027)
 
 - A third space, Anime: the anime app of the home server, native. Week (with countdowns), List (search, +1, status, score), Season (follow and download), a page per title and More (missing episodes, watch order, Jellyfin, disk).

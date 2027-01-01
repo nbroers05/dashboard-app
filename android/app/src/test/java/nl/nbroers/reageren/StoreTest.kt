@@ -70,6 +70,21 @@ class StoreTest {
     }
     @Test fun brokenFileIsNotTheEnd() { dir.root.resolve("tasks.json").writeText("{half"); assertEquals(0, queue().items().length()) }
 
+    @Test fun canvasFromTheNewestOfPcAndServer() {
+        fun list(at: Long, id: String) = """{"at":$at,"items":[{"id":"$id","title":"Made up","course":"X","due":5,"allDay":false}]}"""
+        fun ids(pc: String?, server: String?) = Shared(JSONObject().apply {
+            if (pc != null) put("status", JSONObject().put("canvas", JSONObject(pc)))
+            if (server != null) put("serverCanvas", JSONObject(server))
+        }).canvas.map { it.id }
+        assertEquals(listOf("server"), ids(list(100, "pc"), list(200, "server")))
+        assertEquals(listOf("pc"), ids(list(300, "pc"), list(200, "server")))
+        assertEquals(listOf("server"), ids(null, list(200, "server")))
+        assertEquals(listOf("pc"), ids(list(100, "pc"), null))
+        assertEquals(listOf("pc"), ids(list(100, "pc"), """{"at":200}"""))
+        // The server's empty list is a real answer when it is the newest
+        assertTrue(ids(list(100, "pc"), """{"at":200,"items":[]}""").isEmpty())
+    }
+
     @Test fun sharedReadsTheDashboard() {
         val s = Shared(JSONObject("""{"status":{"canvas":{"items":[{"id":"c1","title":"Logbook","course":"X","due":5,"allDay":false}]},"checkin":{"day":"2026-12-18","count":2}},
             "wage":{"hourlyWage":15},"todo":[{"id":"a"}],"exams":[{"id":"e","course":"Statistics","at":9}],"canvasDone":["c0"]}"""))
